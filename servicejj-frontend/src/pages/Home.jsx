@@ -9,15 +9,15 @@ import { SERVICIOS } from '../data/servicios';
 import { useSEO } from '../hooks/useSEO';
 
 const PASOS = [
-  { num: '01', title: 'Solicitá servicio', desc: 'Completá el formulario online o traé tu equipo al local.' },
-  { num: '02', title: 'Diagnóstico', desc: 'Evaluamos la falla y te damos un presupuesto sin compromiso.' },
-  { num: '03', title: 'Seguimiento', desc: 'Consultá el estado con tu ticket SJ-XXXX en cualquier momento.' },
+  { num: '01', title: 'Solicitás tu Turno', desc: 'Completás la solicitud online en pocos pasos o nos traés tu equipo directamente a nuestro taller.' },
+  { num: '02', title: 'Ingreso & Diagnóstico', desc: 'Recibimos tu equipo en el taller, le asignamos una etiqueta QR única y elaboramos tu presupuesto sin cargo.' },
+  { num: '03', title: 'Control & Retiro', desc: 'Seguís el estado de tu reparación en vivo desde la web con tu número de orden y te avisamos al instante apenas esté listo.' },
 ];
 
 const Home = () => {
   useSEO({
     title: 'Servicio Técnico Integral & Climatización CABA',
-    description: 'Service JJ es el servicio técnico líder en Villa Crespo, Almagro y Palermo. Más de 20 años de experiencia reparando Smart TVs, equipos de audio, microondas y aire acondicionado con garantía oficial por escrito.',
+    description: 'Service JJ es el servicio técnico líder en Caballito, CABA. Más de 20 años de experiencia reparando Smart TVs, equipos de audio, microondas y aire acondicionado con garantía oficial por escrito en toda Capital Federal.',
   });
 
   return (
@@ -170,23 +170,25 @@ const Home = () => {
         </Stagger>
 
         {/* Banner de Invitación a Calificar en Google */}
-        <FadeIn className="max-w-3xl mx-auto text-center bg-white border-2 border-black rounded-[35px] shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] p-8 md:p-10 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-neutral-50 -mr-12 -mt-12 rotate-45"></div>
-          <div className="relative z-10 space-y-4">
-            <h4 className="font-newtown italic uppercase text-xl md:text-2xl text-black">
-              ¿Fuiste cliente de Service JJ?
+        <FadeIn className="max-w-2xl mx-auto text-center bg-white border-4 border-black rounded-[40px] shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] p-8 md:p-12 relative overflow-hidden font-sans text-black">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-neutral-50 -mr-12 -mt-12 rotate-45 border-b-2 border-l-2 border-black"></div>
+          <div className="relative z-10 space-y-6">
+            <h4 className="font-newtown italic uppercase text-2xl md:text-3xl text-black">
+              ¡Tu opinión nos importa!
             </h4>
-            <p className="text-sm text-neutral-500 max-w-lg mx-auto leading-relaxed">
-              Ayudanos a seguir creciendo y brindando la mejor atención en CABA. Te invitamos a dejar tu reseña de 5 estrellas en nuestra ficha oficial de Google Maps en un solo clic.
-            </p>
-            <div className="pt-2">
+            <div className="text-sm md:text-base text-zinc-700 max-w-md mx-auto leading-relaxed space-y-4 font-medium">
+              <p>¡Hola! 😊 Si quedaste conforme con nuestro trabajo, te invitamos a dejarnos una reseña en Google.</p>
+              <p className="text-zinc-400 text-xs font-black uppercase tracking-wider">¡Gracias por elegirnos!</p>
+              <p className="font-newtown italic text-lg text-blue-600">— El equipo de Service JJ</p>
+            </div>
+            <div className="pt-4">
               <a 
-                href="https://www.google.com/maps/place/ServiceJJ/@-34.6069375,-58.4474337,17z/data=!4m8!3m7!1s0x95bccb95f664d66b:0xad87b5607d0ff774!8m2!3d-34.6069375!4d-58.4448588!9m1!1b1!16s%2Fg%2F11txzt36_c?entry=ttu"
+                href="https://g.page/r/CXT3D31gtYetEBE/review"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-black text-white hover:bg-neutral-800 px-8 py-4 rounded-full font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-2 bg-black text-white hover:bg-blue-600 px-8 py-4 rounded-full font-bold text-xs uppercase tracking-wider transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,0.15)] hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 active:scale-95 cursor-pointer border-2 border-black"
               >
-                ★ Calificanos en Google con 5 Estrellas
+                ✍️ Dejanos tu reseña en Google
               </a>
             </div>
           </div>
@@ -199,12 +201,12 @@ const Home = () => {
         <FadeIn>
           <span className="badge mb-4">Ubicación</span>
           <h2 className="text-4xl md:text-5xl mb-6">Estamos cerca tuyo</h2>
-          <p className="text-neutral-500 mb-8">Villa Crespo, Almagro y Palermo.</p>
+          <p className="text-neutral-500 mb-8">Hacemos reparaciones para clientes de toda la Ciudad Autónoma de Buenos Aires (CABA).</p>
           <div className="flex items-center gap-4 p-5 border border-neutral-200 rounded-2xl">
             <MapPin size={22} />
             <div>
               <p className="font-semibold">Av. Ángel Gallardo 1049</p>
-              <p className="text-sm text-neutral-500">Villa Crespo, CABA</p>
+              <p className="text-sm text-neutral-500">Caballito, CABA</p>
             </div>
           </div>
         </FadeIn>

@@ -16,7 +16,8 @@ import {
     DollarSign, 
     X,
     Filter,
-    DatabaseZap
+    DatabaseZap,
+    Trash2
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { serviceApi } from '../../services/api';
@@ -106,6 +107,41 @@ const AdminDashboard = () => {
         }
     }, [user]);
 
+    const handleSoftDelete = async (pedido) => {
+        const ticketLabel = formatTicket(pedido);
+        const { value: confirm } = await Swal.fire({
+            title: '¿Desestimar solicitud?',
+            html: `¿Estás seguro de que querés archivar la orden <strong class="text-blue-600">${ticketLabel}</strong>?<br/><br/><p class="text-xs text-zinc-500 font-sans">Dejará de aparecer en la cola de trabajo activa del taller pero quedará guardada en la base de datos para análisis estadísticos (BigQuery).</p>`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, desestimar y archivar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#71717a'
+        });
+
+        if (confirm) {
+            setLoading(true);
+            try {
+                await serviceApi.deletePedido(pedido.id);
+                Swal.fire({
+                    title: '¡Desestimada con éxito!',
+                    text: 'La orden ha sido cancelada y archivada en el registro histórico.',
+                    icon: 'success',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+                cargar();
+            } catch (err) {
+                console.error(err);
+                Swal.fire('Error', err.message || 'No se pudo desestimar el pedido.', 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+    };
+
+
     useEffect(() => {
         cargar();
     }, [cargar]);
@@ -128,7 +164,7 @@ const AdminDashboard = () => {
         // 4. Filtro Dropdown Estado
         const estado = (p.estado || "pendiente").toLowerCase();
         if (filtroEstado === 'pendientes') {
-            return estado === 'pendiente' || estado === 'en reparación';
+            return estado === 'pendiente' || estado === 'ingresado' || estado === 'en reparación';
         }
         if (filtroEstado === 'sin_entregar') {
             return estado !== 'entregado' && estado !== 'cancelado';
@@ -433,11 +469,22 @@ const AdminDashboard = () => {
                                                         </button>
                                                     )}
                                                     
-                                                    {/* Ver detalles (Wizard) */}
+                                                    {/* Desestimar/Archivar Pedidos Pendientes */}
+                                                    {pedido.estado === 'pendiente' && (
+                                                        <button
+                                                            onClick={() => handleSoftDelete(pedido)}
+                                                            className="inline-flex items-center justify-center p-2 border border-red-200 hover:border-red-500 text-red-500 hover:text-red-700 bg-red-50 rounded-full transition-colors active:scale-95"
+                                                            title="Desestimar y Archivar Pedido (BigQuery)"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    )}
+
+                                                    {/* Acceder a Ficha (Wizard) */}
                                                     <Link
-                                                        to={`/admin/wizard?ticket=${encodeURIComponent(ticket)}`}
-                                                        className="inline-flex items-center justify-center p-2 border border-zinc-200 hover:border-black text-zinc-500 hover:text-black rounded-full transition-colors"
-                                                        title="Bitácora / Detalle"
+                                                        to={`/admin/wizard?ticket=${encodeURIComponent(pedido.idCorto || pedido.id)}`}
+                                                        className="inline-flex items-center justify-center p-2 border border-zinc-200 hover:border-blue-500 text-zinc-500 hover:text-blue-600 rounded-full transition-colors"
+                                                        title="Abrir Ficha de Trabajo / Wizard"
                                                     >
                                                         <ArrowUpRight size={14} />
                                                     </Link>

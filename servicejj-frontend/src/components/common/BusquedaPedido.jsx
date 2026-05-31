@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, QrCode, CameraOff, X } from 'lucide-react';
-import { Html5QrcodeScanner } from 'html5-qrcode';
+import { Html5Qrcode } from 'html5-qrcode';
 
 const BusquedaPedido = () => {
   const [idTicket, setIdTicket] = useState('');
@@ -18,20 +18,44 @@ const BusquedaPedido = () => {
   }, []);
 
   useEffect(() => {
-    let scanner = null;
+    let html5QrCode = null;
+    let timer = null;
+
     if (isScanning) {
-      scanner = new Html5QrcodeScanner('reader-home', { fps: 10, qrbox: { width: 250, height: 250 } });
-      scanner.render(
-        (decodedText) => {
-          const code = decodedText.split('/').pop().toUpperCase().trim();
-          setIsScanning(false);
-          scanner.clear();
-          navigate(`/seguimiento/${code}`);
-        },
-        () => {}
-      );
+      timer = setTimeout(() => {
+        try {
+          html5QrCode = new Html5Qrcode('reader-home');
+          html5QrCode.start(
+            { facingMode: 'environment' }, // Forzar cámara trasera del móvil
+            {
+              fps: 10,
+              qrbox: { width: 220, height: 220 }, // Cuadrado perfecto
+              aspectRatio: 1.0 // Forzar flujo de cámara cuadrado 1:1 sin estiramientos
+            },
+            (decodedText) => {
+              const code = decodedText.split('/').pop().toUpperCase().trim();
+              setIsScanning(false);
+              html5QrCode.stop().then(() => {
+                navigate(`/seguimiento/${code}`);
+              }).catch((e) => console.error("Error al detener cámara:", e));
+            },
+            () => {}
+          ).catch((err) => {
+            console.error("Error al iniciar cámara física:", err);
+            setIsScanning(false);
+          });
+        } catch (e) {
+          console.error("Fallo al inicializar scanner:", e);
+        }
+      }, 150); // Pequeño retraso para que el contenedor esté renderizado y visible
     }
-    return () => { if (scanner) scanner.clear().catch(() => {}); };
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (html5QrCode && html5QrCode.isScanning) {
+        html5QrCode.stop().catch(() => {});
+      }
+    };
   }, [isScanning, navigate]);
 
   const handleBuscar = (e) => {
@@ -44,12 +68,30 @@ const BusquedaPedido = () => {
   return (
     <div className="p-6 md:p-8 bg-white border border-neutral-200 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.06)] relative">
       {isScanning && (
-        <div className="absolute inset-0 z-50 bg-white rounded-2xl p-4 flex flex-col items-center justify-center">
-          <button type="button" onClick={() => setIsScanning(false)} className="absolute top-4 right-4 p-2 rounded-full hover:bg-neutral-100">
-            <X size={20} />
-          </button>
-          <div id="reader-home" className="w-full overflow-hidden rounded-xl" />
-          <p className="mt-4 text-xs uppercase tracking-widest text-neutral-400">Escaneando...</p>
+        <div className="absolute inset-0 z-50 bg-white rounded-2xl p-5 flex flex-col items-center justify-between border-4 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+          <div className="w-full flex justify-between items-center mb-2">
+            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Escáner de QR</span>
+            <button 
+              type="button" 
+              onClick={() => setIsScanning(false)} 
+              className="p-1.5 rounded-lg bg-zinc-100 hover:bg-red-500 hover:text-white text-zinc-700 transition-all border-2 border-black"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          <div id="reader-home" className="w-full aspect-square overflow-hidden rounded-xl bg-black border-2 border-black" />
+
+          <div className="w-full text-center mt-3">
+            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-400 animate-pulse mb-3">Escaneando...</p>
+            <button
+              type="button"
+              onClick={() => setIsScanning(false)}
+              className="w-full py-2.5 bg-black hover:bg-red-600 text-white font-newtown italic uppercase text-[10px] rounded-xl border-2 border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transition-all active:translate-y-0.5 active:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]"
+            >
+              Cancelar Escaneo
+            </button>
+          </div>
         </div>
       )}
 

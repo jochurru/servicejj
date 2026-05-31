@@ -28,12 +28,12 @@ window.scrollTo({
 return (
 <button
     onClick={scrollToTop}
-    className={`fixed bottom-8 right-30 p-4 rounded-full bg-blue-600 text-white shadow-2xl transition-all duration-300 z-50 hover:bg-black hover:scale-110 active:scale-95 ${
+    className={`fixed bottom-20 right-7 md:bottom-28 md:right-9 p-2.5 md:p-3 rounded-full bg-blue-600 text-white shadow-lg transition-all duration-300 z-40 hover:bg-black hover:scale-115 active:scale-95 cursor-pointer ${
     isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'
     }`}
     aria-label="Volver arriba"
 >
-    <ChevronUp size={24} strokeWidth={3} />
+    <ChevronUp size={20} strokeWidth={3} />
 </button>
 );
 };

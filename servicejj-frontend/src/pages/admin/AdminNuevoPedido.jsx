@@ -59,6 +59,18 @@ const AdminNuevoPedido = () => {
         setFormData({ ...formData, fotos: [...formData.fotos, ...newPhotos] });
     };
 
+    const handleCameraCapture = (e) => {
+        const files = Array.from(e.target.files);
+        if (formData.fotos.length + files.length > 5) {
+            return Swal.fire('Límite de fotos', 'Se permiten subir un máximo de 5 fotos del equipo.', 'warning');
+        }
+        const newPhotos = files.map((file) => ({
+            file,
+            preview: URL.createObjectURL(file)
+        }));
+        setFormData(prev => ({ ...prev, fotos: [...prev.fotos, ...newPhotos] }));
+    };
+
     const removePhoto = (index) => {
         const updated = formData.fotos.filter((_, i) => i !== index);
         // Revocamos la URL para evitar pérdidas de memoria
@@ -470,17 +482,34 @@ const AdminNuevoPedido = () => {
                                 </h3>
                             </div>
                             
-                            <label className="flex flex-col items-center justify-center gap-2 py-8 border-2 border-dashed border-zinc-300 rounded-2xl cursor-pointer hover:border-black hover:bg-zinc-50 transition-colors">
-                                <Upload size={24} className="text-zinc-400" />
-                                <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest text-center">Subir fotos de recepción</span>
-                                <input 
-                                    type="file" 
-                                    multiple 
-                                    accept="image/*" 
-                                    onChange={handleFileChange} 
-                                    className="hidden" 
-                                />
-                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                {/* Botón Galería */}
+                                <label className="flex flex-col items-center justify-center gap-2 py-6 border-2 border-dashed border-zinc-300 rounded-2xl cursor-pointer hover:border-black hover:bg-zinc-55 transition-all duration-200">
+                                    <Upload size={20} className="text-zinc-400" />
+                                    <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest text-center">Galería / Archivos</span>
+                                    <input 
+                                        type="file" 
+                                        multiple 
+                                        accept="image/*" 
+                                        onChange={handleFileChange} 
+                                        className="hidden" 
+                                    />
+                                </label>
+
+                                {/* Botón Cámara */}
+                                <label className="flex flex-col items-center justify-center gap-2 py-6 border-2 border-dashed border-zinc-300 rounded-2xl cursor-pointer hover:border-black hover:bg-zinc-55 transition-all duration-200 bg-blue-50/20">
+                                    <span className="text-xl">📷</span>
+                                    <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest text-center">Sacar Foto con Cámara</span>
+                                    <input 
+                                        type="file" 
+                                        accept="image/*" 
+                                        capture="environment" 
+                                        onChange={handleCameraCapture} 
+                                        className="hidden" 
+                                    />
+                                </label>
+                            </div>
+
 
                             {formData.fotos.length > 0 && (
                                 <div className="grid grid-cols-5 gap-3 mt-4">

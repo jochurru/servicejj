@@ -21,12 +21,12 @@ return (
     href={link}
     target="_blank" 
     rel="noopener noreferrer"
-    className="fixed bottom-8 right-8 z-50 transition-transform hover:scale-110 active:scale-95 drop-shadow-2xl"
+    className="fixed bottom-6 right-6 md:bottom-8 md:right-8 z-40 transition-all duration-300 hover:scale-115 active:scale-95 drop-shadow-lg cursor-pointer"
 >
     <img 
         src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg" 
         alt="WhatsApp Service JJ" 
-        className="w-16 h-16 md:w-20 md:h-20" 
+        className="w-12 h-12 md:w-16 md:h-16" 
     />
     
     {/* El pulso solo se renderiza si showPulse es true */}

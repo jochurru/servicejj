@@ -2,10 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
 import { serviceApi } from '../services/api';
-import { Html5QrcodeScanner } from "html5-qrcode";
+import { Html5Qrcode } from "html5-qrcode";
 import { Search, Save, QrCode, X, Wrench, ClipboardList, CheckCircle, ShieldCheck, DollarSign } from 'lucide-react';
 import Swal from 'sweetalert2';
 import PedidoQR from '../components/common/PedidoQR';
+import PanelMensajeriaWhatsApp from '../components/admin/PanelMensajeriaWhatsApp';
 
 const formatTicket = (pedido) => {
     if (!pedido) return '—';
@@ -35,6 +36,15 @@ const AdminWizard = () => {
     const [modoGarantia, setModoGarantia] = useState('reiniciar'); // 'reiniciar' o 'mantener'
     const [guardandoCierre, setGuardandoCierre] = useState(false);
 
+    // Estados para Completar Datos de Ingreso (Pedidos Online)
+    const [domicilio, setDomicilio] = useState("");
+    const [telefonoFijo, setTelefonoFijo] = useState("");
+    const [nroSerie, setNroSerie] = useState("");
+    const [accesorios, setAccesorios] = useState("");
+    const [tareaRealizar, setTareaRealizar] = useState("Presupuestar primero");
+    const [fechaPrometida, setFechaPrometida] = useState("");
+
+
     const ejecutarBusquedaRapida = useCallback(async (id) => {
         if (!id) return;
         setLoading(true);
@@ -42,12 +52,21 @@ const AdminWizard = () => {
             const encontrado = await serviceApi.buscarPedido(id);
             setPedido(encontrado);
             setNuevoEstado(encontrado.estado || 'pendiente');
+            // Inicializar estados de recepción
+            setDomicilio(encontrado.domicilio || "");
+            setTelefonoFijo(encontrado.telefonoFijo || "");
+            setNroSerie(encontrado.nroSerie || "");
+            setAccesorios(encontrado.accesorios || "Ninguno");
+            setTareaRealizar(encontrado.tareaRealizar || "Presupuestar primero");
+            setFechaPrometida(encontrado.fechaPrometida || "");
+
             // Si el equipo ya fue reingresado o tiene garantía previa, por defecto sugerimos mantener
             if (encontrado.reingresoGarantia || encontrado.garantiaActiva) {
                 setModoGarantia('mantener');
             } else {
                 setModoGarantia('reiniciar');
             }
+
         } catch (error) {
             console.error(error);
             Swal.fire({
@@ -142,30 +161,51 @@ const AdminWizard = () => {
     }, [searchParams, ejecutarBusquedaRapida]);
 
     useEffect(() => {
-        let scanner = null;
+        let html5QrCode = null;
+        let timer = null;
+
         if (isScanning) {
-            scanner = new Html5QrcodeScanner("reader", {
-                fps: 10,
-                qrbox: { width: 250, height: 250 },
-            });
+            timer = setTimeout(() => {
+                try {
+                    html5QrCode = new Html5Qrcode("reader");
+                    html5QrCode.start(
+                        { facingMode: "environment" }, // Forzar cámara trasera
+                        {
+                            fps: 10,
+                            qrbox: { width: 220, height: 220 }, // Cuadrado perfecto
+                            aspectRatio: 1.0 // Forzar flujo de cámara cuadrado 1:1 sin estiramientos
+                        },
+                        (decodedText) => {
+                            const partes = decodedText.split('/');
+                            const idExtraido = partes[partes.length - 1].toUpperCase();
 
-            scanner.render(
-                (decodedText) => {
-                    const partes = decodedText.split('/');
-                    const idExtraido = partes[partes.length - 1].toUpperCase();
-
-                    setBusqueda(idExtraido);
-                    setIsScanning(false);
-                    scanner.clear();
-                    ejecutarBusquedaRapida(idExtraido);
-                },
-                () => { /* Silencioso */ }
-            );
+                            setBusqueda(idExtraido);
+                            setIsScanning(false);
+                            html5QrCode.stop().then(() => {
+                                ejecutarBusquedaRapida(idExtraido);
+                            }).catch((err) => console.error("Error al apagar la cámara:", err));
+                        },
+                        () => { /* Silencioso */ }
+                    ).catch((err) => {
+                        console.error("Error al iniciar cámara física:", err);
+                        Swal.fire({
+                            title: 'Error de Cámara',
+                            text: 'No se pudo acceder a la cámara trasera. Asegúrate de otorgar permisos de cámara en tu navegador e ingresar por un enlace HTTPS seguro.',
+                            icon: 'error',
+                            confirmButtonColor: '#2563eb'
+                        });
+                        setIsScanning(false);
+                    });
+                } catch (e) {
+                    console.error("Fallo al inicializar scanner:", e);
+                }
+            }, 150); // Pequeño delay de 150ms para asegurar renderizado en pantalla
         }
 
         return () => {
-            if (scanner) {
-                scanner.clear().catch((err) => console.error('Error al limpiar scanner', err));
+            if (timer) clearTimeout(timer);
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop().catch(() => {});
             }
         };
     }, [isScanning, ejecutarBusquedaRapida]);
@@ -239,6 +279,46 @@ const AdminWizard = () => {
             setGuardandoCierre(false);
         }
     };
+
+    const handleCompletarFicha = async () => {
+        setLoading(true);
+        try {
+            const isPendiente = pedido.estado === 'pendiente';
+            const payload = {
+                domicilio: domicilio.trim(),
+                telefonoFijo: telefonoFijo.trim(),
+                nroSerie: nroSerie.toUpperCase().trim(),
+                accesorios: accesorios.trim(),
+                tareaRealizar,
+                fechaPrometida,
+            };
+
+            if (isPendiente) {
+                payload.estado = 'ingresado';
+                payload.nuevaNota = "Equipo ingresado físicamente al taller. Recepción completada y etiqueta QR emitida.";
+            }
+
+            await serviceApi.updatePedido(pedido.id, payload);
+
+            Swal.fire({
+                title: isPendiente ? '¡Recepción Confirmada!' : '¡Ficha Guardada!',
+                text: isPendiente 
+                    ? 'El equipo ha ingresado al taller oficialmente y la recepción fue completada.' 
+                    : 'Los datos de recepción han sido actualizados con éxito.',
+                icon: 'success',
+                confirmButtonColor: '#2563eb'
+            });
+
+            // Refrescar datos
+            ejecutarBusquedaRapida(busqueda);
+        } catch (err) {
+            console.error(err);
+            Swal.fire('Error', err.message || 'No se pudieron guardar los datos de recepción.', 'error');
+        } finally {
+            setLoading(false);
+        }
+    };
+
 
     const getGarantiaAlert = () => {
         if (!pedido || pedido.estado !== 'entregado' || !pedido.garantiaActiva || !pedido.garantiaVence) {
@@ -322,19 +402,33 @@ const AdminWizard = () => {
             </header>
 
             {/* OVERLAY DEL SCANNER */}
-            <div className={`fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-sm flex-col items-center justify-center p-6 ${isScanning ? 'flex' : 'hidden'}`}>
-                <button 
-                    onClick={() => setIsScanning(false)}
-                    className="absolute top-10 right-10 bg-white/10 hover:bg-red-500 text-white p-4 rounded-full transition-all"
-                >
-                    <X size={32} />
-                </button>
-                <div className="w-full max-w-md bg-white p-4 rounded-[40px] shadow-2xl">
-                    <div id="reader" className="overflow-hidden rounded-[30px]"></div>
+            <div className={`fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-sm flex flex-col items-center justify-center p-6 ${isScanning ? 'flex' : 'hidden'}`}>
+                <div className="w-full max-w-md bg-white p-6 rounded-[40px] border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] relative flex flex-col items-center gap-6">
+                    <div className="w-full flex justify-between items-center border-b-2 border-dashed border-zinc-200 pb-3 text-black">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Escáner de Taller</span>
+                        <button 
+                            onClick={() => setIsScanning(false)}
+                            className="p-2 rounded-xl bg-zinc-100 hover:bg-red-500 hover:text-white text-zinc-700 transition-all border-2 border-black"
+                        >
+                            <X size={16} />
+                        </button>
+                    </div>
+
+                    <div id="reader" className="w-full aspect-square overflow-hidden rounded-[30px] bg-black border-2 border-black"></div>
+                    
+                    <div className="w-full text-center">
+                        <p className="text-zinc-500 font-newtown italic tracking-widest animate-pulse text-sm mb-4">
+                            Apunte al QR del Ticket
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => setIsScanning(false)}
+                            className="w-full py-4 bg-black hover:bg-red-600 text-white font-newtown italic uppercase text-sm rounded-2xl border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all active:translate-y-0.5 active:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                        >
+                            Cancelar Escaneo
+                        </button>
+                    </div>
                 </div>
-                <p className="text-white font-newtown italic mt-8 text-xl tracking-widest animate-pulse">
-                    Apunte al QR del Ticket
-                </p>
             </div>
 
             {/* BUSCADOR */}
@@ -374,27 +468,59 @@ const AdminWizard = () => {
                             <h2 className="font-newtown text-4xl italic uppercase text-slate-900">{pedido.equipo}</h2>
                             <p className="text-slate-400 font-bold italic">{pedido.modelo || 'Sin modelo'}</p>
                         </div>
-                        <div className="bg-slate-100 px-4 py-2 rounded-xl text-[10px] font-black uppercase">
-                            {formatTicket(pedido)}
-                        </div>
-                        </div>
+                            <div className="flex flex-col items-end gap-2 shrink-0">
+                                <div className="bg-slate-100 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider text-center w-full">
+                                    {formatTicket(pedido)}
+                                </div>
+                                <div className="flex gap-2">
+                                    <button 
+                                        onClick={() => window.open(`/admin/imprimir/${pedido.idCorto || pedido.id}`, '_blank')}
+                                        className="px-3 py-1.5 bg-white border border-black hover:bg-zinc-100 text-[10px] font-bold rounded-lg shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 active:shadow-none transition-all flex items-center gap-1 cursor-pointer"
+                                        title="Imprimir Ticket de Taller"
+                                    >
+                                        🖨️ Ticket
+                                    </button>
+                                    <button 
+                                        onClick={() => window.open(`/admin/imprimir-etiqueta/${pedido.idCorto || pedido.id}`, '_blank')}
+                                        className="px-3 py-1.5 bg-white border border-black hover:bg-zinc-100 text-[10px] font-bold rounded-lg shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 active:shadow-none transition-all flex items-center gap-1 cursor-pointer"
+                                        title="Imprimir Etiqueta con Barcode/QR"
+                                    >
+                                        🏷️ Etiqueta
+                                    </button>
+                                </div>
+                            </div>
+                            </div>
+
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
-                        {['pendiente', 'en reparación', 'listo'].map((est) => (
-                            <button
-                                key={est}
-                                onClick={() => setNuevoEstado(est)}
-                                className={`p-4 rounded-2xl border-2 font-black uppercase text-[10px] tracking-widest transition-all ${
-                                    nuevoEstado === est 
-                                    ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-200 scale-105' 
-                                    : 'bg-slate-50 border-slate-100 text-slate-400 hover:border-slate-200'
-                                }`}
-                            >
-                                {est}
-                            </button>
-                        ))}
-                    </div>
+                    {pedido.estado === 'pendiente' ? (
+                        <div className="p-6 bg-amber-50 border-2 border-amber-200 text-amber-950 rounded-3xl flex items-start gap-4 mb-10 font-sans shadow-sm">
+                            <span className="text-2xl mt-0.5 select-none">⚠️</span>
+                            <div>
+                                <h4 className="font-extrabold text-xs uppercase tracking-wider text-amber-800">Equipo pendiente de ingreso físico</h4>
+                                <p className="text-xs text-amber-700 mt-1 leading-relaxed font-medium">
+                                    Este equipo reservó su turno en línea pero aún no ingresó físicamente al taller. 
+                                    Por favor, <strong>completá la Ficha de Recepción</strong> que figura más abajo para registrar su llegada, asignarle sus datos de inventario y habilitar las transiciones de reparación.
+                                </p>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
+                            {['ingresado', 'en reparación', 'listo'].map((est) => (
+                                <button
+                                    key={est}
+                                    onClick={() => setNuevoEstado(est)}
+                                    className={`p-4 rounded-2xl border-2 font-black uppercase text-[10px] tracking-widest transition-all ${
+                                        nuevoEstado === est 
+                                        ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-200 scale-105' 
+                                        : 'bg-slate-50 border-slate-100 text-slate-400 hover:border-slate-200'
+                                    }`}
+                                >
+                                    {est}
+                                </button>
+                            ))}
+                        </div>
+                    )}
 
                     {/* ALERTA DE GARANTÍA SI ESTÁ ENTREGADO */}
                     {getGarantiaAlert()}
@@ -462,56 +588,177 @@ const AdminWizard = () => {
                         </div>
                     )}
 
-                    <div className="mb-10">
-                        <label className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-400 mb-4 ml-2 tracking-widest">
-                            <ClipboardList size={14} /> Nueva actualización para el cliente
-                        </label>
-                        <textarea 
-                            className="w-full p-8 rounded-[40px] bg-slate-50 border-2 border-slate-100 italic font-medium focus:border-blue-500 outline-none transition-all shadow-inner text-slate-700"
-                            placeholder="Describí el avance de hoy..."
-                            rows="4"
-                            value={nuevaNota}
-                            onChange={(e) => setNuevaNota(e.target.value)}
+                    {/* PANEL DE COMPLETAR INGRESO (TALLER) */}
+                    <div className="w-full bg-zinc-50 border-4 border-black rounded-[30px] shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] p-6 md:p-8 font-sans text-black mt-6">
+                        <div className="flex items-center gap-3 mb-6">
+                            <div className="bg-yellow-400 text-black p-3 rounded-2xl border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                                <ClipboardList size={20} className="stroke-[2.5]" />
+                            </div>
+                            <div>
+                                <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Recepción Física en Taller</span>
+                                <h3 className="font-newtown text-lg uppercase italic leading-none mt-0.5">
+                                    {pedido.estado === 'pendiente' ? 'Completar Ficha de Ingreso' : 'Ficha Técnica de Recepción'}
+                                </h3>
+                            </div>
+                        </div>
+
+                        <p className="text-xs text-zinc-500 font-semibold mb-6 leading-relaxed bg-white border-2 border-black rounded-xl p-3.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                            {pedido.estado === 'pendiente'
+                                ? 'ℹ️ Este pedido fue creado en línea por el cliente. Por favor, completá los datos del taller al recibir físicamente el equipo en recepción.'
+                                : 'ℹ️ Ficha técnica y de contacto registrada para este equipo en el taller. Podés modificar los datos si es necesario.'
+                            }
+                        </p>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            {/* Domicilio */}
+                            <div>
+                                <label className="block text-[9px] font-black uppercase text-zinc-400 tracking-wider mb-2">Domicilio del Cliente</label>
+                                <input 
+                                    type="text" 
+                                    placeholder="Ej: Av. Rivadavia 4500 4B" 
+                                    className="w-full p-4 rounded-xl border-2 border-black bg-white font-bold text-xs focus:border-blue-600 outline-none transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                                    value={domicilio}
+                                    onChange={(e) => setDomicilio(e.target.value)}
+                                />
+                            </div>
+
+                            {/* Teléfono Fijo */}
+                            <div>
+                                <label className="block text-[9px] font-black uppercase text-zinc-400 tracking-wider mb-2">Teléfono Fijo / Alternativo</label>
+                                <input 
+                                    type="tel" 
+                                    placeholder="Ej: 4623-4567" 
+                                    className="w-full p-4 rounded-xl border-2 border-black bg-white font-bold text-xs focus:border-blue-600 outline-none transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                                    value={telefonoFijo}
+                                    onChange={(e) => setTelefonoFijo(e.target.value)}
+                                />
+                            </div>
+
+                            {/* Número de Serie */}
+                            <div>
+                                <label className="block text-[9px] font-black uppercase text-zinc-400 tracking-wider mb-2">Número de Serie (S/N)</label>
+                                <input 
+                                    type="text" 
+                                    placeholder="Ej: LMY12345678" 
+                                    className="w-full p-4 rounded-xl border-2 border-black bg-white font-bold text-xs uppercase focus:border-blue-600 outline-none transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                                    value={nroSerie}
+                                    onChange={(e) => setNroSerie(e.target.value)}
+                                />
+                            </div>
+
+                            {/* Accesorios */}
+                            <div>
+                                <label className="block text-[9px] font-black uppercase text-zinc-400 tracking-wider mb-2">Accesorios Recibidos</label>
+                                <input 
+                                    type="text" 
+                                    placeholder="Ej: Control remoto y cable de alimentación" 
+                                    className="w-full p-4 rounded-xl border-2 border-black bg-white font-bold text-xs focus:border-blue-600 outline-none transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                                    value={accesorios}
+                                    onChange={(e) => setAccesorios(e.target.value)}
+                                />
+                            </div>
+
+                            {/* Tarea a Realizar */}
+                            <div>
+                                <label className="block text-[9px] font-black uppercase text-zinc-400 tracking-wider mb-2">Tarea a Realizar</label>
+                                <select
+                                    className="w-full p-4 rounded-xl border-2 border-black bg-white font-bold text-xs focus:border-blue-600 outline-none cursor-pointer text-zinc-700 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                                    value={tareaRealizar}
+                                    onChange={(e) => setTareaRealizar(e.target.value)}
+                                >
+                                    <option value="Presupuestar primero">Presupuestar primero</option>
+                                    <option value="Reparar de inmediato">Reparar de inmediato</option>
+                                </select>
+                            </div>
+
+                            {/* Fecha Prometida */}
+                            <div>
+                                <label className="block text-[9px] font-black uppercase text-zinc-400 tracking-wider mb-2">Fecha Prometida de Entrega</label>
+                                <input 
+                                    type="date" 
+                                    className="w-full p-4 rounded-xl border-2 border-black bg-white font-bold text-xs focus:border-blue-600 outline-none transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] cursor-pointer"
+                                    value={fechaPrometida}
+                                    onChange={(e) => setFechaPrometida(e.target.value)}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row gap-3 pt-6 mt-6 border-t border-zinc-200/80">
+                            <button
+                                type="button"
+                                onClick={handleCompletarFicha}
+                                disabled={loading}
+                                className="flex-1 py-3.5 bg-black hover:bg-yellow-400 hover:text-black text-white rounded-xl font-bold uppercase tracking-wider text-xs border-2 border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 active:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+                            >
+                                {loading ? 'Guardando...' : (pedido.estado === 'pendiente' ? '💾 Confirmar Recepción e Ingresar a Taller' : '💾 Guardar Cambios de Recepción')}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* PANEL DE MENSAJERÍA RÁPIDA DE WHATSAPP */}
+                    <div className="border-t-2 border-dashed border-slate-200 pt-6">
+                        <PanelMensajeriaWhatsApp
+                            nombreCliente={pedido.nombre}
+                            telefonoCliente={pedido.telefono}
+                            numeroOrden={formatTicket(pedido)}
+                            montoPresupuesto={pedido.importeCobrado || 0}
                         />
                     </div>
 
-                    {pedido.estado === 'entregado' && (
-                        <button 
-                            onClick={handleReingresarClick}
-                            type="button"
-                            className="w-full bg-amber-600 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-amber-700 transition-all shadow-xl flex items-center justify-center gap-4 mb-4"
-                        >
-                            🛡️ REINGRESAR POR GARANTÍA
-                        </button>
-                    )}
+                    {pedido.estado !== 'pendiente' && (
+                        <>
+                            <div className="mb-10">
+                                <label className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-400 mb-4 ml-2 tracking-widest">
+                                    <ClipboardList size={14} /> Nueva actualización para el cliente
+                                </label>
+                                <textarea 
+                                    className="w-full p-8 rounded-[40px] bg-slate-50 border-2 border-slate-100 italic font-medium focus:border-blue-500 outline-none transition-all shadow-inner text-slate-700"
+                                    placeholder="Describí el avance de hoy..."
+                                    rows="4"
+                                    value={nuevaNota}
+                                    onChange={(e) => setNuevaNota(e.target.value)}
+                                />
+                            </div>
 
-                    {pedido.estado === 'listo' && (
-                        <button 
-                            onClick={() => {
-                                setImporteCobrado(pedido.importeCobrado !== undefined && pedido.importeCobrado !== null ? String(pedido.importeCobrado) : "");
-                                setGarantiaActiva(true);
-                                setGarantiaDias(60);
-                                setMostrarCierreModal(true);
-                            }}
-                            type="button"
-                            className="w-full bg-emerald-600 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-emerald-700 transition-all shadow-xl flex items-center justify-center gap-4 mb-4"
-                        >
-                            <CheckCircle /> ENTREGAR Y CERRAR
-                        </button>
-                    )}
+                            {pedido.estado === 'entregado' && (
+                                <button 
+                                    onClick={handleReingresarClick}
+                                    type="button"
+                                    className="w-full bg-amber-600 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-amber-700 transition-all shadow-xl flex items-center justify-center gap-4 mb-4"
+                                >
+                                    🛡️ REINGRESAR POR GARANTÍA
+                                </button>
+                            )}
 
-                    <button 
-                        onClick={actualizarPedido}
-                        disabled={loading}
-                        className="w-full bg-slate-900 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-blue-600 transition-all shadow-xl flex items-center justify-center gap-4 group"
-                    >
-                        {loading ? 'Sincronizando...' : (
-                            <>
-                                <Save className="group-hover:animate-bounce" /> 
-                                GUARDAR CAMBIOS
-                            </>
-                        )}
-                    </button>
+                            {pedido.estado === 'listo' && (
+                                <button 
+                                    onClick={() => {
+                                        setImporteCobrado(pedido.importeCobrado !== undefined && pedido.importeCobrado !== null ? String(pedido.importeCobrado) : "");
+                                        setGarantiaActiva(true);
+                                        setGarantiaDias(60);
+                                        setMostrarCierreModal(true);
+                                    }}
+                                    type="button"
+                                    className="w-full bg-emerald-600 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-emerald-700 transition-all shadow-xl flex items-center justify-center gap-4 mb-4"
+                                >
+                                    <CheckCircle /> ENTREGAR Y CERRAR
+                                </button>
+                            )}
+
+                            <button 
+                                onClick={actualizarPedido}
+                                disabled={loading}
+                                className="w-full bg-slate-900 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-blue-600 transition-all shadow-xl flex items-center justify-center gap-4 group"
+                            >
+                                {loading ? 'Sincronizando...' : (
+                                    <>
+                                        <Save className="group-hover:animate-bounce" /> 
+                                        GUARDAR CAMBIOS
+                                    </>
+                                )}
+                            </button>
+                        </>
+                    )}
 
                     {/* MODAL DE CIERRE EN WIZARD */}
                     <AnimatePresence>

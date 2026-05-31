@@ -78,7 +78,7 @@ const Navbar = () => {
             alt="Service JJ"
             className="h-10 md:h-11 w-auto transition-transform duration-300 group-hover:scale-105"
           />
-          <span className="font-newtown italic uppercase text-xl md:text-2xl tracking-tight text-black hidden sm:block leading-none">
+          <span className="font-newtown italic uppercase text-lg sm:text-xl md:text-2xl tracking-tight text-black leading-none transition-all duration-300">
             Service JJ
           </span>
         </Link>

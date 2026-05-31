@@ -105,15 +105,33 @@ async function update(id, dto) {
     const batch = createBatch();
     let hasWrites = false;
 
+    const extraFields = {};
+    if (dto.rest) {
+        for (const [key, val] of Object.entries(dto.rest)) {
+            if (val !== undefined && val !== null) {
+                extraFields[key] = val;
+            }
+        }
+    }
+    const hasExtras = Object.keys(extraFields).length > 0;
+
     if (dto.nuevaNota) {
+        const updatePayload = {
+            ...pedidosRepository.buildUpdateWithNota(dto.nuevaNota, dto.estado),
+            ...extraFields
+        };
         pedidosRepository.updateInBatch(
             batch,
             id,
-            pedidosRepository.buildUpdateWithNota(dto.nuevaNota, dto.estado)
+            updatePayload
         );
         hasWrites = true;
-    } else if (dto.estado) {
-        pedidosRepository.updateInBatch(batch, id, { estado: dto.estado });
+    } else if (dto.estado || hasExtras) {
+        const updatePayload = {
+            ...(dto.estado ? { estado: dto.estado } : {}),
+            ...extraFields
+        };
+        pedidosRepository.updateInBatch(batch, id, updatePayload);
         hasWrites = true;
     }
 
@@ -184,11 +202,41 @@ async function update(id, dto) {
 
 async function remove(id) {
     const batch = createBatch();
-    pedidosRepository.deleteInBatch(batch, id);
-    seguimientoRepository.deleteInBatch(batch, id);
+    const noteText = "Solicitud cancelada/desestimada por el administrador.";
+    const estado = 'cancelado';
+    const actualizado = new Date();
+
+    pedidosRepository.updateInBatch(
+        batch,
+        id,
+        pedidosRepository.buildUpdateWithNota(noteText, estado)
+    );
+
+    seguimientoRepository.updateWithNotaInBatch(
+        batch,
+        id,
+        noteText,
+        estado,
+        actualizado
+    );
+
     await commitBatch(batch);
 
-    return { mensaje: 'Pedido eliminado de todas las bases.' };
+    // Disparar alerta automática de correo al desestimar/archivar
+    const originalPedido = await pedidosRepository.findById(id);
+    if (originalPedido && originalPedido.email && originalPedido.email.toLowerCase() !== 'no provisto') {
+        const ticket = originalPedido.idCorto || id;
+        mailerService.sendEstadoUpdateEmail({
+            to: originalPedido.email,
+            nombre: originalPedido.nombre,
+            equipo: originalPedido.equipo,
+            idCorto: ticket,
+            nuevoEstado: estado,
+            nota: noteText
+        }).catch(err => console.error('Error enviando correo de archivado/cierre:', err.message));
+    }
+
+    return { mensaje: 'Pedido cancelado y archivado para análisis de BigQuery.' };
 }
 
 async function reclamar(dto) {

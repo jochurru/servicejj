@@ -1,4 +1,4 @@
-const ESTADOS = ['pendiente', 'en reparación', 'listo', 'entregado', 'cancelado'];
+const ESTADOS = ['pendiente', 'ingresado', 'en reparación', 'listo', 'entregado', 'cancelado'];
 
 function buildPedidoPayload({ pedidoId, idCorto, dto, fotosUrls, fechaCreacion, qrUrl, qrContenido }) {
     const tipoEquipoVal = dto.tipoEquipo ? dto.tipoEquipo.trim().toUpperCase() : '';
@@ -20,7 +20,7 @@ function buildPedidoPayload({ pedidoId, idCorto, dto, fotosUrls, fechaCreacion, 
         email: dto.email || 'No provisto',
         clienteId: dto.clienteId && dto.clienteId !== 'null' ? dto.clienteId : null,
         fotos: fotosUrls,
-        estado: 'pendiente',
+        estado: dto.origen === 'admin' ? 'ingresado' : 'pendiente',
         fechaCreacion,
         notasTecnico: [],
         

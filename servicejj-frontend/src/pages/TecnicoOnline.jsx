@@ -8,6 +8,8 @@ import PageHero from '../components/ui/PageHero';
 import { FadeIn } from '../components/ui/FadeIn';
 import TicketQR from '../components/common/TicketQR';
 import { useSEO } from '../hooks/useSEO';
+import TerminosModal from '../components/common/TerminosModal';
+import PrivacidadModal from '../components/common/PrivacidadModal';
 
 const STEPS = ['Tus datos', 'El equipo', 'Falla y fotos'];
 
@@ -23,6 +25,8 @@ const TecnicoOnline = () => {
   });
   const [loading, setLoading] = useState(false);
   const [ticketCreado, setTicketCreado] = useState(null);
+  const [showModal, setShowModal] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -41,6 +45,15 @@ const TecnicoOnline = () => {
     }
     const newPhotos = files.map((file) => ({ file, preview: URL.createObjectURL(file) }));
     setFormData({ ...formData, fotos: [...formData.fotos, ...newPhotos] });
+  };
+
+  const handleCameraCapture = (e) => {
+    const files = Array.from(e.target.files);
+    if (formData.fotos.length + files.length > 5) {
+      return Swal.fire('Máximo 5 fotos', 'Podés subir hasta 5 imágenes del equipo.', 'warning');
+    }
+    const newPhotos = files.map((file) => ({ file, preview: URL.createObjectURL(file) }));
+    setFormData((prev) => ({ ...prev, fotos: [...prev.fotos, ...newPhotos] }));
   };
 
   const handleSubmit = async (e) => {
@@ -152,11 +165,21 @@ const TecnicoOnline = () => {
                 </div>
                 <div>
                   <label className="label-field">Fotos (máx. 5)</label>
-                  <label className="flex items-center justify-center gap-2 py-8 border border-dashed border-neutral-300 rounded-xl cursor-pointer hover:border-black hover:bg-white transition-colors">
-                    <Upload size={20} />
-                    <span className="text-sm font-medium">Subir imágenes</span>
-                    <input type="file" multiple accept="image/*" onChange={handleFileChange} className="hidden" />
-                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Botón de carga desde Archivos/Galería */}
+                    <label className="flex items-center justify-center gap-2 py-5 border-2 border-dashed border-neutral-300 rounded-xl cursor-pointer hover:border-black hover:bg-white transition-all duration-200">
+                      <Upload size={18} />
+                      <span className="text-xs font-semibold uppercase tracking-wider">Subir de Galería</span>
+                      <input type="file" multiple accept="image/*" onChange={handleFileChange} className="hidden" />
+                    </label>
+                    
+                    {/* Botón de captura directa de Cámara */}
+                    <label className="flex items-center justify-center gap-2 py-5 border-2 border-dashed border-neutral-300 rounded-xl cursor-pointer hover:border-black hover:bg-white transition-all duration-200 bg-neutral-100/40">
+                      <span className="text-lg">📷</span>
+                      <span className="text-xs font-semibold uppercase tracking-wider">Tomar Foto</span>
+                      <input type="file" accept="image/*" capture="environment" onChange={handleCameraCapture} className="hidden" />
+                    </label>
+                  </div>
                   {formData.fotos.length > 0 && (
                     <div className="grid grid-cols-5 gap-2 mt-3">
                       {formData.fotos.map((foto, index) => (
@@ -175,7 +198,7 @@ const TecnicoOnline = () => {
                 </p>
                 <label className="flex items-start gap-3 cursor-pointer text-sm text-neutral-600">
                   <input type="checkbox" required checked={formData.aceptaTerminos} onChange={(e) => setFormData({ ...formData, aceptaTerminos: e.target.checked })} className="mt-1" />
-                  <span>Acepto los <Link to="/terminos" className="underline">Términos</Link> y <Link to="/privacidad" className="underline">Privacidad</Link>.</span>
+                  <span>Acepto los <button type="button" onClick={() => setShowModal(true)} className="underline text-black font-semibold hover:text-blue-600 transition-colors cursor-pointer bg-transparent border-none p-0 inline">Términos</button> y <button type="button" onClick={() => setShowPrivacy(true)} className="underline text-black font-semibold hover:text-blue-600 transition-colors cursor-pointer bg-transparent border-none p-0 inline">Privacidad</button>.</span>
                 </label>
               </div>
             )}
@@ -206,6 +229,12 @@ const TecnicoOnline = () => {
           )}
         </FadeIn>
       </section>
+
+      {/* MODAL MODULAR DE TÉRMINOS Y CONDICIONES */}
+      <TerminosModal isOpen={showModal} onClose={() => setShowModal(false)} />
+
+      {/* MODAL MODULAR DE POLÍTICA DE PRIVACIDAD */}
+      <PrivacidadModal isOpen={showPrivacy} onClose={() => setShowPrivacy(false)} />
     </div>
   );
 };

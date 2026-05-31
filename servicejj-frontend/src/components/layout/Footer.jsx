@@ -109,7 +109,7 @@ const Footer = () => {
               </li>
               <li className="flex gap-2 text-zinc-500 leading-relaxed">
                 <MapPin size={15} className="shrink-0 mt-0.5 text-zinc-600" />
-                <span>Av. Ángel Gallardo 1049, Villa Crespo, CABA</span>
+                <span>Av. Ángel Gallardo 1049, Caballito, CABA</span>
               </li>
             </ul>
           </div>
@@ -140,7 +140,7 @@ const Footer = () => {
 
         <div className="pt-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] uppercase tracking-[0.2em] text-zinc-600">
           <p>© {year} Service JJ — Todos los derechos reservados</p>
-          <p className="text-zinc-700">Villa Crespo · Buenos Aires</p>
+          <p className="text-zinc-700">Caballito · Buenos Aires</p>
         </div>
       </div>
     </footer>

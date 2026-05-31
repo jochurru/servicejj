@@ -167,7 +167,7 @@ const AdminImprimirTicket = () => {
                             <h1 className="font-newtown italic uppercase text-3xl leading-none">Service JJ</h1>
                             <p className="text-[9px] font-bold uppercase tracking-widest text-zinc-400 mt-1">Servicio Técnico Especializado</p>
                             <div className="text-[10px] text-zinc-500 mt-2 space-y-0.5 leading-tight">
-                                <p>Av. Ángel Gallardo 1049, Villa Crespo, CABA</p>
+                                <p>Av. Ángel Gallardo 1049, Caballito, CABA</p>
                                 <p>WhatsApp: 11 5176-5077 | Email: servicejjok@gmail.com</p>
                             </div>
                         </div>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { db } from "../services/firebaseConfig";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { useAdmin } from "../hooks/useAdmin";
-import { Hammer, Clock, CheckCircle, Wrench, Printer, ShieldCheck, ShoppingBag, Wind, MessageSquare, AlertCircle } from 'lucide-react';
+import { Hammer, Clock, CheckCircle, Wrench, Printer, ShieldCheck, ShoppingBag, Wind, MessageSquare, AlertCircle, ClipboardList } from 'lucide-react';
 import { useNavigate } from "react-router-dom";
 import { serviceApi } from '../services/api';
 import PedidoQR from '../components/common/PedidoQR';
@@ -211,6 +211,7 @@ const MisPedidos = () => {
                     }`}>
                         <p className="text-[10px] uppercase tracking-widest mb-1 opacity-70 flex items-center justify-center gap-2 mx-auto">
                             {pedido.estado === 'pendiente' && <Clock size={12} className="text-orange-500 font-bold" />}
+                            {pedido.estado === 'ingresado' && <ClipboardList size={12} className="text-blue-500 font-bold" />}
                             {pedido.estado === 'en reparación' && <Hammer size={12} className="text-blue-500 font-bold" />}
                             {pedido.estado === 'listo' && <CheckCircle size={12} className="text-emerald-500 font-bold" />}
                             {pedido.estado === 'entregado' && <ShieldCheck size={12} className="text-emerald-500 font-bold" />}
@@ -321,7 +322,7 @@ const MisPedidos = () => {
                             <div className="relative z-10 flex flex-col items-center gap-2">
                                 <div className={`w-5 h-5 rounded-full border-4 border-white ring-2 ${
                                     isHistorical ? 'ring-zinc-300 bg-zinc-300' :
-                                    pedido.estado === 'en reparación' || pedido.estado === 'listo' || pedido.estado === 'entregado'
+                                    pedido.estado === 'ingresado' || pedido.estado === 'en reparación' || pedido.estado === 'listo' || pedido.estado === 'entregado'
                                     ? 'ring-blue-600 bg-blue-600' 
                                     : 'ring-slate-200 bg-slate-200'
                                 }`}></div>

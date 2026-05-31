@@ -1,5 +1,6 @@
 const STYLES = {
     pendiente: 'bg-zinc-100 text-zinc-700 border-zinc-200',
+    ingresado: 'bg-blue-50 text-blue-750 border-blue-200 font-extrabold shadow-sm',
     'en reparación': 'bg-zinc-900 text-white border-black',
     'en revision': 'bg-zinc-900 text-white border-black',
     listo: 'bg-white text-black border-black',
