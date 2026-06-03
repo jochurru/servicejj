@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Allow: /index.html
+Allow: /assets/
+Allow: /static/
+
+# Sitemap de Service JJ
+Sitemap: https://servicejj.com.ar/sitemap.xml
