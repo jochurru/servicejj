@@ -8,10 +8,11 @@ const ProductCard = ({ producto, onImageClick }) => (
   <MotionArticle
     whileHover={{ y: -4 }}
     transition={{ duration: 0.25 }}
-    className="group card-minimal overflow-hidden p-0 flex flex-col"
+    className="group card-minimal overflow-hidden p-0 flex flex-col h-full"
   >
     <div 
-      className="aspect-4/3 overflow-hidden bg-neutral-100 relative cursor-pointer group/img"
+      className="w-full overflow-hidden bg-neutral-100 relative cursor-pointer group/img"
+      style={{ aspectRatio: '4/3' }}
       onClick={() => onImageClick && onImageClick(producto)}
     >
       <img

@@ -21,11 +21,20 @@ async function findByEmail(email) {
 }
 
 async function findByIdCorto(idCorto) {
-    const snapshot = await db
+    let snapshot = await db
         .collection(COLLECTION)
         .where('idCorto', '==', idCorto)
         .limit(1)
         .get();
+
+    if (snapshot.empty) {
+        // Fallback: search by idTemporal (old online booking query code)
+        snapshot = await db
+            .collection(COLLECTION)
+            .where('idTemporal', '==', idCorto)
+            .limit(1)
+            .get();
+    }
 
     if (snapshot.empty) {
         return null;
@@ -94,6 +103,26 @@ async function saveToBigDataCollection(id, data) {
     });
 }
 
+async function reservarSiguienteNumero() {
+    const counterRef = db.collection('contadores').doc('pedidos');
+    let nextNum = 17666;
+
+    await db.runTransaction(async (transaction) => {
+        const counterDoc = await transaction.get(counterRef);
+        if (!counterDoc.exists) {
+            transaction.set(counterRef, { ultimoNumero: 17666 });
+            nextNum = 17666;
+        } else {
+            const current = counterDoc.data().ultimoNumero;
+            const last = (typeof current === 'number') ? current : 17665;
+            nextNum = last + 1;
+            transaction.update(counterRef, { ultimoNumero: nextNum });
+        }
+    });
+
+    return nextNum;
+}
+
 module.exports = {
     findAllOrdered,
     findById,
@@ -106,5 +135,6 @@ module.exports = {
     buildUpdateWithNota,
     linkClienteIdToDocs,
     findExpiredWarranties,
-    saveToBigDataCollection
+    saveToBigDataCollection,
+    reservarSiguienteNumero
 };

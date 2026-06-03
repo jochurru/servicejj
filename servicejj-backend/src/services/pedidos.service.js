@@ -102,10 +102,22 @@ async function persistNewPedido({
 }
 
 async function update(id, dto) {
+    const originalPedido = await pedidosRepository.findById(id);
+    if (!originalPedido) {
+        throw new NotFoundError('Pedido no encontrado');
+    }
+
     const batch = createBatch();
     let hasWrites = false;
 
+    // Check transition from 'pendiente' to 'ingresado'
+    const isUpgrading = originalPedido.estado === 'pendiente' && dto.estado === 'ingresado';
+
     const extraFields = {};
+    if (dto.estado === 'listo' && originalPedido.estado !== 'listo') {
+        extraFields.fechaListo = new Date();
+    }
+
     if (dto.rest) {
         for (const [key, val] of Object.entries(dto.rest)) {
             if (val !== undefined && val !== null) {
@@ -113,6 +125,18 @@ async function update(id, dto) {
             }
         }
     }
+
+    if (isUpgrading) {
+        const nextNum = await pedidosRepository.reservarSiguienteNumero();
+        const nextNumStr = String(nextNum);
+        const { qrUrl, qrContenido } = await qrService.generateAndUpload(nextNumStr);
+
+        extraFields.idCorto = nextNumStr;
+        extraFields.idTemporal = originalPedido.idCorto;
+        extraFields.qrUrl = qrUrl;
+        extraFields.qrContenido = qrContenido;
+    }
+
     const hasExtras = Object.keys(extraFields).length > 0;
 
     if (dto.nuevaNota) {
@@ -126,7 +150,7 @@ async function update(id, dto) {
             updatePayload
         );
         hasWrites = true;
-    } else if (dto.estado || hasExtras) {
+    } else if (dto.estado || hasExtras || isUpgrading) {
         const updatePayload = {
             ...(dto.estado ? { estado: dto.estado } : {}),
             ...extraFields
@@ -136,32 +160,52 @@ async function update(id, dto) {
     }
 
     const actualizado = new Date();
-    if (dto.nuevaNota) {
-        seguimientoRepository.updateWithNotaInBatch(
-            batch,
-            id,
-            dto.nuevaNota,
-            dto.estado,
-            actualizado
-        );
+    if (isUpgrading) {
+        const admin = require('firebase-admin');
+        const { buildNotaTecnico } = require('../domain/pedido.entity');
+
+        const seguimientoPayload = {
+            estado: dto.estado,
+            actualizado,
+            idCorto: extraFields.idCorto,
+            idTemporal: extraFields.idTemporal,
+            qrUrl: extraFields.qrUrl,
+            qrContenido: extraFields.qrContenido
+        };
+
+        if (dto.nuevaNota) {
+            seguimientoPayload.notasTecnico = admin.firestore.FieldValue.arrayUnion(
+                buildNotaTecnico(dto.nuevaNota, dto.estado)
+            );
+        }
+
+        seguimientoRepository.updateInBatch(batch, id, seguimientoPayload);
         hasWrites = true;
-    } else if (dto.estado) {
-        seguimientoRepository.updateEstadoInBatch(batch, id, dto.estado, actualizado);
-        hasWrites = true;
+    } else {
+        if (dto.nuevaNota) {
+            seguimientoRepository.updateWithNotaInBatch(
+                batch,
+                id,
+                dto.nuevaNota,
+                dto.estado,
+                actualizado
+            );
+            hasWrites = true;
+        } else if (dto.estado) {
+            seguimientoRepository.updateEstadoInBatch(batch, id, dto.estado, actualizado);
+            hasWrites = true;
+        }
     }
 
     if (!hasWrites) {
         throw new ValidationError('No hay cambios para guardar.');
     }
 
-    // Obtener los datos del pedido antes de confirmar la transacción para disparar las alertas de correo
-    const originalPedido = await pedidosRepository.findById(id);
-
     await commitBatch(batch);
 
     // Disparar las alertas de correo al cliente en segundo plano
     if (originalPedido && originalPedido.email && originalPedido.email.toLowerCase() !== 'no provisto') {
-        const ticket = originalPedido.idCorto || id;
+        const ticket = extraFields.idCorto || originalPedido.idCorto || id;
         const cambioEstado = dto.estado && dto.estado !== originalPedido.estado;
         const tieneNota = !!dto.nuevaNota;
 
@@ -323,15 +367,16 @@ async function cerrarOperacion(id, dto) {
         garantiaDias,
         garantiaVence,
         fechaEntrega,
+        trabajoRealizado: dto.trabajoRealizado || '',
         reingresoGarantia: false // Reset flag on redelivery
     };
 
     const esReingreso = pedido.reingresoGarantia === true;
     const formattedVenceStr = garantiaVence ? garantiaVence.toLocaleDateString('es-AR') : '—';
     
-    let notaTexto = '';
+    let notaTexto = `Trabajo realizado: ${dto.trabajoRealizado || 'No especificado'}. `;
     if (dto.modoGarantia === 'mantener') {
-        notaTexto = `Operación cerrada. Equipo entregado de reingreso por garantía. Se MANTIENE la garantía original que vence el ${formattedVenceStr}.`;
+        notaTexto += `Operación cerrada. Equipo entregado de reingreso por garantía. Se MANTIENE la garantía original que vence el ${formattedVenceStr}.`;
         if (!esReingreso) {
             notaTexto += ` Importe cobrado: $${dto.importeCobrado}.`;
         }
@@ -340,7 +385,7 @@ async function cerrarOperacion(id, dto) {
             ? `(REINICIADA, vence el ${formattedVenceStr})`
             : `(vence el ${formattedVenceStr})`;
             
-        notaTexto = `Operación cerrada. Equipo entregado al cliente con ${garantiaActiva ? garantiaDias + ' días de garantía ' + leyendaVence + '.' : 'sin garantía.'}`;
+        notaTexto += `Operación cerrada. Equipo entregado al cliente con ${garantiaActiva ? garantiaDias + ' días de garantía ' + leyendaVence + '.' : 'sin garantía.'}`;
         if (!esReingreso) {
             notaTexto += ` Importe cobrado: $${dto.importeCobrado}.`;
         }
@@ -501,6 +546,69 @@ async function ejecutarLimpiezaGarantiasExpiradas() {
     };
 }
 
+async function reservarSiguienteNumero() {
+    return pedidosRepository.reservarSiguienteNumero();
+}
+
+async function cancelar(id, dto) {
+    const admin = require('firebase-admin');
+    const { buildNotaTecnico } = require('../domain/pedido.entity');
+
+    const pedido = await pedidosRepository.findById(id);
+    if (!pedido) {
+        throw new NotFoundError('Pedido no encontrado');
+    }
+
+    const fechaCancelacion = new Date();
+    const updatePayload = {
+        estado: 'cancelado',
+        motivoCancelacion: dto.motivoCancelacion,
+        motivoCancelacionDetalle: dto.motivoCancelacionDetalle || '',
+        fechaCancelacion
+    };
+
+    let notaTexto = `Pedido cancelado por el taller. Motivo: "${dto.motivoCancelacion}".`;
+    if (dto.motivoCancelacionDetalle) {
+        notaTexto += ` Detalle: "${dto.motivoCancelacionDetalle}".`;
+    }
+    const nota = buildNotaTecnico(notaTexto, 'cancelado');
+
+    const batch = createBatch();
+    
+    // Actualizar Pedido
+    pedidosRepository.updateInBatch(batch, id, {
+        ...updatePayload,
+        notasTecnico: admin.firestore.FieldValue.arrayUnion(nota)
+    });
+
+    // Actualizar Seguimiento Público
+    seguimientoRepository.updateWithNotaInBatch(batch, id, notaTexto, 'cancelado', fechaCancelacion);
+
+    await commitBatch(batch);
+
+    // Archivar en colección de Big Data histórica
+    const pedidoCompletoActualizado = {
+        ...pedido,
+        ...updatePayload,
+        notasTecnico: [...(pedido.notasTecnico || []), nota]
+    };
+    await pedidosRepository.saveToBigDataCollection(id, pedidoCompletoActualizado);
+
+    // Disparar correo de aviso de cancelación al cliente si tiene email
+    if (pedido.email && pedido.email.toLowerCase() !== 'no provisto') {
+        mailerService.sendEstadoUpdateEmail({
+            to: pedido.email,
+            nombre: pedido.nombre,
+            equipo: pedido.equipo,
+            idCorto: pedido.idCorto || id,
+            nuevoEstado: 'cancelado',
+            nota: notaTexto
+        }).catch(err => console.error('Error enviando correo de cancelación de pedido:', err.message));
+    }
+
+    return { mensaje: 'Pedido cancelado y registrado en el historial de Big Data con éxito.' };
+}
+
 module.exports = {
     listAll,
     findByTicket,
@@ -513,4 +621,7 @@ module.exports = {
     cerrarOperacion,
     reingresarGarantia,
     ejecutarLimpiezaGarantiasExpiradas,
+    reservarSiguienteNumero,
+    cancelar,
 };
+

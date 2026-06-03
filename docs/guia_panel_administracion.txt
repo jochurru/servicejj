@@ -1,0 +1,131 @@
+================================================================================
+          GUÍA DE USO: PANEL DE ADMINISTRACIÓN - SERVICE JJ
+================================================================================
+Esta guía fue diseñada especialmente para que el dueño del negocio y el personal
+administrativo puedan comprender y operar el sistema sin necesidad de tener
+conocimientos técnicos ni de programación.
+
+El sistema de Service JJ está pensado para reflejar de forma exacta el trabajo
+físico de tu taller, automatizando la comunicación con el cliente y manteniendo
+el orden de los equipos en reparación.
+
+--------------------------------------------------------------------------------
+1. EL PANEL DE CONTROL (DASHBOARD)
+--------------------------------------------------------------------------------
+El Panel de Control es la pantalla principal del administrador. Su función es 
+mostrarte el estado general de tu taller de un solo vistazo.
+
+¿Qué podés hacer acá?
+*   FILTRAR EL TRABAJO: Mediante el selector de filtros en la parte superior, 
+    podés ver rápidamente qué equipos están:
+    - "Sin Entregar / Activos": Todo lo que se está trabajando actualmente.
+    - "Pendientes / En Taller": Equipos reservados online o recién ingresados.
+    - "Listos sin Retirar": Equipos reparados que esperan a que el cliente venga.
+    - "Entregados / Con Garantía": Historial de reparaciones cerradas con éxito.
+*   BÚSQUEDA RÁPIDA: Podés escribir el nombre del cliente, su teléfono o el
+    número de ticket para encontrar cualquier orden al instante.
+*   ACCESO DIRECTO A LA FICHA (LA FLECHITA AZUL): Al lado de cada orden verás 
+    una flechita azul. Al hacerle clic, te lleva directamente al "Asistente de
+    Taller" para ese equipo específico, ahorrándote tiempo de búsqueda.
+*   ARCHIVADO INTELIGENTE (EL TACHO DE BASURA ROJO):
+    - Si un cliente pide presupuesto por la web pero nunca trae el equipo al 
+      taller, esa solicitud queda "Pendiente".
+    - Para no llenar tu pantalla de equipos inexistentes, podés hacer clic en el 
+      tacho de basura rojo.
+    - Esto NO borra el pedido de la base de datos (lo cual arruinaría las 
+      estadísticas). En su lugar, lo "Archiva" (lo oculta de la cola de trabajo 
+      activa pero lo mantiene guardado de fondo para exportarlo a BigQuery y saber
+      cuánta gente pidió presupuesto y no avanzó).
+
+--------------------------------------------------------------------------------
+2. EL ASISTENTE DE TALLER (WIZARD)
+--------------------------------------------------------------------------------
+Esta es la herramienta principal del técnico y de recepción. Podés ingresar a ella 
+buscando un código de orden (ej: SJ-A1B2) o escaneando el código QR con la 
+cámara de tu celular.
+
+A) FLUJO DE INGRESO (Para pedidos creados en línea por el cliente):
+   * Cuando un cliente reserva un turno por la web, el equipo está "Pendiente" 
+     (no está físicamente en el local).
+   * Al estar "Pendiente", el sistema bloquea los botones de reparación para
+     evitar errores.
+   * Cuando el cliente llega al local con el equipo, completás la 
+     "FICHA DE RECEPCIÓN" que está abajo de todo en la pantalla:
+     - Domicilio del cliente
+     - Teléfono fijo o de contacto alternativo
+     - Número de Serie del aparato
+     - Accesorios que te deja (cables, control remoto, fundas, etc.)
+     - Tarea a realizar ("Presupuestar primero" o "Reparar de inmediato")
+     - Fecha prometida de entrega.
+   * Hacés clic en el botón: "💾 Confirmar Recepción e Ingresar a Taller".
+   * ¡Listo! El estado cambia automáticamente a "Ingresado", se genera una nota 
+     automática en el historial y se le envía un correo electrónico de 
+     bienvenida al cliente avisándole que su equipo ya está seguro en el taller.
+
+B) ACCESOS RÁPIDOS DE IMPRESIÓN (CONTINUOS):
+   * En la parte superior de la ficha, tenés dos accesos directos fijos:
+     - "🖨️ Ticket": Abre una pestaña para imprimir el remito/comprobante oficial 
+       para entregarle al cliente como constancia.
+     - "🏷️ Etiqueta": Abre una pestaña optimizada para imprimir una etiqueta chica 
+       autoadhesiva con el código QR y código de barras, diseñada para pegarla 
+       físicamente sobre el televisor, equipo de audio o aparato a reparar.
+
+C) ESTADOS RÁPIDOS DEL TALLER:
+   * Una vez ingresado el equipo, el técnico puede cambiar su estado de trabajo 
+     haciendo clic en tres botones simples:
+     - "Ingresado": El equipo fue recibido y espera evaluación.
+     - "En Reparación": El técnico ya está trabajando en él en el banco de pruebas.
+     - "Listo": La reparación finalizó con éxito y el equipo espera su retiro.
+   * Cada vez que cambiás de estado, se le envía una notificación al mail del 
+     cliente de forma automática.
+
+D) BITÁCORA / ACTUALIZACIONES EN VIVO:
+   * Abajo verás un cuadro de texto: "Nueva actualización para el cliente".
+   * Podés escribir notas cortas (ej: "Se solicitó el repuesto de la placa principal",
+     o "Pantalla testeada, esperando respuesta del importador").
+   * Al guardar cambios, la nota se suma a una línea de tiempo histórica que el 
+     cliente puede consultar en tiempo real desde el portal de seguimiento público.
+
+--------------------------------------------------------------------------------
+3. ENTREGA DE EQUIPOS Y CÁLCULO DE GARANTÍAS
+--------------------------------------------------------------------------------
+Cuando el trabajo está en estado "Listo", se habilita un gran botón verde llamado 
+"ENTREGAR Y CERRAR".
+
+Al hacer clic, se abre una ventana flotante muy intuitiva:
+1.  REGISTRO DE COBRO: Ingresás el importe total que le cobrás al cliente por la 
+    reparación (si el equipo es un reingreso por garantía, el costo es de $0 de 
+    forma automática).
+2.  PERIODO DE GARANTÍA: Podés seleccionar la cantidad de días de cobertura de la 
+    garantía escrita que le vas a otorgar (30, 60, 90, 180 o 360 días).
+3.  AVISO DE VENCIMIENTO: Al confirmar, la garantía queda activa. En el panel de 
+    control verás una cucarda verde que dice "Garantía Activa" y calcula día a día 
+    cuántos días le quedan de cobertura en tiempo real. Si la garantía expira, el 
+    sistema cambia su color de forma automática a gris indicando "Expiró".
+4.  REINGRESO POR GARANTÍA: Si un cliente vuelve dentro del plazo de cobertura 
+    porque el equipo volvió a fallar:
+    - Buscás el pedido y hacés clic en el botón amarillo "REINGRESAR POR GARANTÍA".
+    - El sistema te permite modificar los accesorios o falla reclamada y le 
+      asigna automáticamente un nuevo código con el sufijo "-G1" (o "-G2" si es 
+      un segundo reingreso), manteniendo el historial enlazado y el costo en $0.
+
+--------------------------------------------------------------------------------
+4. PANEL DE MENSAJERÍA RÁPIDA DE WHATSAPP (Totalmente Gratis)
+--------------------------------------------------------------------------------
+En la ficha del equipo, el personal cuenta con un panel inteligente de mensajería:
+*   El sistema carga de forma automática el nombre del cliente, su teléfono de 
+    contacto, el número de orden y el presupuesto.
+*   Tenés a disposición 7 PLANTILLAS DE MENSAJES OFICIALES (Consulta de orden, 
+    Presupuesto listo, Equipo reparado, Retiro urgente, etc.).
+*   Al seleccionar una plantilla, el sistema inyecta dinámicamente los datos del 
+    cliente en el texto (ej: "Hola Patricia! Te escribo del servicio técnico por 
+    la orden N* SJ-1234...").
+*   Al hacer clic en "Enviar por WhatsApp", el sistema abre una pestaña con un 
+    enlace directo oficial de WhatsApp (`api.whatsapp.com/send`).
+*   Esto abre el chat del cliente en WhatsApp Web o en tu aplicación de celular 
+    con el mensaje ya tipeado y listo para pulsar "Enviar".
+*   Es 100% GRATUITO y no requiere pagar ninguna API externa ni suscripciones.
+
+================================================================================
+                       ¡Gracias por elegir Service JJ!
+================================================================================

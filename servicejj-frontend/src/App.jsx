@@ -22,6 +22,7 @@ import AdminComercial from "./pages/admin/AdminComercial.jsx";
 import AdminNuevoPedido from "./pages/admin/AdminNuevoPedido.jsx";
 import AdminImprimirTicket from "./pages/admin/AdminImprimirTicket.jsx";
 import AdminImprimirEtiqueta from "./pages/admin/AdminImprimirEtiqueta.jsx";
+import AdminImprimirEntrega from "./pages/admin/AdminImprimirEntrega.jsx";
 
 function App() {
   return (
@@ -64,6 +65,15 @@ function App() {
               element={
                 <ProtectedRoute>
                   <AdminImprimirEtiqueta />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/imprimir-entrega/:idCorto"
+              element={
+                <ProtectedRoute>
+                  <AdminImprimirEntrega />
                 </ProtectedRoute>
               }
             />

@@ -5,11 +5,20 @@ const { buildNotaTecnico } = require('../domain/pedido.entity');
 const COLLECTION = 'seguimiento';
 
 async function findByIdCorto(idCorto) {
-    const snapshot = await db
+    let snapshot = await db
         .collection(COLLECTION)
         .where('idCorto', '==', idCorto)
         .limit(1)
         .get();
+
+    if (snapshot.empty) {
+        // Fallback: search by idTemporal (old online booking query code)
+        snapshot = await db
+            .collection(COLLECTION)
+            .where('idTemporal', '==', idCorto)
+            .limit(1)
+            .get();
+    }
 
     if (snapshot.empty) {
         return null;
@@ -55,6 +64,11 @@ async function updateQrUrl(id, qrUrl, qrContenido = null) {
     await db.collection(COLLECTION).doc(id).update(patch);
 }
 
+function updateInBatch(batch, id, data) {
+    const ref = db.collection(COLLECTION).doc(id);
+    batch.update(ref, data);
+}
+
 module.exports = {
     findByIdCorto,
     updateQrUrl,
@@ -62,4 +76,5 @@ module.exports = {
     updateEstadoInBatch,
     updateWithNotaInBatch,
     deleteInBatch,
+    updateInBatch,
 };

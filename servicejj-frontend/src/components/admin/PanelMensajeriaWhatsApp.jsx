@@ -54,13 +54,23 @@ const normalizarTelefonoArgentino = (phone) => {
     return limpio;
 };
 
-const PanelMensajeriaWhatsApp = ({ nombreCliente, telefonoCliente, numeroOrden, montoPresupuesto }) => {
-    // Definimos las 7 plantillas oficiales requeridas
+const PanelMensajeriaWhatsApp = ({ nombreCliente, telefonoCliente, numeroOrden, montoPresupuesto, equipo, marca }) => {
+    // Definimos las plantillas oficiales requeridas
     const plantillas = [
         {
             id: 'consulta',
             label: '💬 Consulta de Orden',
             template: (nombre, orden) => `Hola ${nombre}! Te molesto del servicio técnico por la orden N* ${orden}. Avisanos que querés hacer, desde ya muchas gracias.`
+        },
+        {
+            id: 'presupuesto_aprobacion',
+            label: '💰 Aprobación de Presupuesto',
+            template: (nombre, orden, monto, eq, mc) => {
+                const cleanEq = eq && eq !== 'No provisto' && eq !== 'NO PROVISTO' ? eq : 'equipo';
+                const cleanMc = mc && mc !== 'No provisto' && mc !== 'NO PROVISTO' ? mc : '';
+                const deviceText = cleanMc ? `${cleanEq} ${cleanMc}` : cleanEq;
+                return `Hola ${nombre}! Te pasamos el presupuesto para la reparación de tu ${deviceText}. El monto estimado es de $${monto}. Por favor, respondenos por este medio si aprobás el trabajo para que el técnico comience a trabajar. Muchas gracias, Service JJ.`;
+            }
         },
         {
             id: 'confirmacion',
@@ -107,9 +117,9 @@ const PanelMensajeriaWhatsApp = ({ nombreCliente, telefonoCliente, numeroOrden, 
     useEffect(() => {
         const item = plantillas.find(p => p.id === plantillaSeleccionada);
         if (item) {
-            setMensajeRenderizado(item.template(nombreFormateado, ordenFormateada, montoFormateado));
+            setMensajeRenderizado(item.template(nombreFormateado, ordenFormateada, montoFormateado, equipo, marca));
         }
-    }, [plantillaSeleccionada, nombreCliente, numeroOrden, montoPresupuesto]);
+    }, [plantillaSeleccionada, nombreCliente, numeroOrden, montoPresupuesto, equipo, marca]);
 
     const handleCopy = async () => {
         try {

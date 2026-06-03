@@ -25,6 +25,7 @@ router.get('/', verifyAdmin, pedidosController.getPedidos);
 
 router.put('/:id/cerrar', verifyAdmin, pedidosController.cerrarOperacion);
 router.put('/:id/reingresar-garantia', verifyAdmin, pedidosController.reingresarGarantia);
+router.put('/:id/cancelar', verifyAdmin, pedidosController.cancelarPedido);
 router.put('/:id', verifyAdmin, pedidosController.updatePedido);
 router.post('/cron/cleanup-expired', verifyAdmin, pedidosController.runCronCleanup);
 

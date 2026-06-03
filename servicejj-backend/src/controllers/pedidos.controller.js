@@ -8,6 +8,7 @@ const { parseUpdatePedido } = require('../dto/update-pedido.dto');
 const { parseReclamarPedidos } = require('../dto/reclamar-pedidos.dto');
 const { parseReclamarManual } = require('../dto/reclamar-manual.dto');
 const { parseCerrarPedido } = require('../dto/cerrar-pedido.dto');
+const { parseCancelarPedido } = require('../dto/cancelar-pedido.dto');
 const asyncHandler = (fn) => (req, res, next) => {
     Promise.resolve(fn(req, res, next)).catch(next);
 };
@@ -28,7 +29,13 @@ const createPedido = asyncHandler(async (req, res) => {
 
     const fechaCreacion = new Date();
     const pedidoId = generatePedidoId(fechaCreacion);
-    const idCortoRaw = generateIdCorto();
+    
+    let idCortoRaw;
+    if (dto.origen === 'online') {
+        idCortoRaw = generateIdCorto(true);
+    } else {
+        idCortoRaw = String(await pedidosService.reservarSiguienteNumero());
+    }
 
     const { qrUrl, qrContenido, idCorto } = await qrService.generateAndUpload(idCortoRaw);
 
@@ -100,6 +107,13 @@ const reingresarGarantia = asyncHandler(async (req, res) => {
     res.json({ success: true, ...result });
 });
 
+const cancelarPedido = asyncHandler(async (req, res) => {
+    const dto = parseCancelarPedido(req.body);
+    const result = await pedidosService.cancelar(req.params.id, dto);
+
+    res.json({ success: true, ...result });
+});
+
 const runCronCleanup = asyncHandler(async (req, res) => {
     const result = await pedidosService.ejecutarLimpiezaGarantiasExpiradas();
     res.json({ success: true, ...result });
@@ -116,5 +130,6 @@ module.exports = {
     getSeguimientoPublico,
     cerrarOperacion,
     reingresarGarantia,
+    cancelarPedido,
     runCronCleanup,
 };

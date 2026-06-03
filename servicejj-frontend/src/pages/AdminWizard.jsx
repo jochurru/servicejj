@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
 import { serviceApi } from '../services/api';
 import { Html5Qrcode } from "html5-qrcode";
-import { Search, Save, QrCode, X, Wrench, ClipboardList, CheckCircle, ShieldCheck, DollarSign } from 'lucide-react';
+import { Search, Save, QrCode, X, Wrench, ClipboardList, CheckCircle, ShieldCheck, DollarSign, Trash2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import PedidoQR from '../components/common/PedidoQR';
 import PanelMensajeriaWhatsApp from '../components/admin/PanelMensajeriaWhatsApp';
@@ -12,7 +12,7 @@ const formatTicket = (pedido) => {
     if (!pedido) return '—';
     const id = pedido.idCorto || pedido.id;
     if (!id) return '—';
-    let base = String(id).startsWith('SJ-') ? id : `SJ-${id}`;
+    let base = String(id);
     if (pedido.reingresoContador > 0) {
         base = `${base}-G${pedido.reingresoContador}`;
     }
@@ -35,6 +35,13 @@ const AdminWizard = () => {
     const [garantiaDias, setGarantiaDias] = useState(60);
     const [modoGarantia, setModoGarantia] = useState('reiniciar'); // 'reiniciar' o 'mantener'
     const [guardandoCierre, setGuardandoCierre] = useState(false);
+    const [trabajoRealizado, setTrabajoRealizado] = useState("");
+
+    // Estados para Cancelación de Pedido
+    const [mostrarCancelarModal, setMostrarCancelarModal] = useState(false);
+    const [motivoCancelacion, setMotivoCancelacion] = useState("Presupuesto no aceptado");
+    const [motivoCancelacionDetalle, setMotivoCancelacionDetalle] = useState("");
+    const [guardandoCancelacion, setGuardandoCancelacion] = useState(false);
 
     // Estados para Completar Datos de Ingreso (Pedidos Online)
     const [domicilio, setDomicilio] = useState("");
@@ -59,6 +66,7 @@ const AdminWizard = () => {
             setAccesorios(encontrado.accesorios || "Ninguno");
             setTareaRealizar(encontrado.tareaRealizar || "Presupuestar primero");
             setFechaPrometida(encontrado.fechaPrometida || "");
+            setImporteCobrado(encontrado.importeCobrado !== undefined && encontrado.importeCobrado !== null ? String(encontrado.importeCobrado) : "");
 
             // Si el equipo ya fue reingresado o tiene garantía previa, por defecto sugerimos mantener
             if (encontrado.reingresoGarantia || encontrado.garantiaActiva) {
@@ -86,7 +94,7 @@ const AdminWizard = () => {
         const nextContador = (pedido.reingresoContador || 0) + 1;
         const baseTicket = pedido.idCorto || pedido.id || '';
         const baseClean = baseTicket.toUpperCase().trim().replace(/-G\d+$/, '');
-        const ticketSufijo = (baseClean.startsWith('SJ-') ? baseClean : `SJ-${baseClean}`) + `-G${nextContador}`;
+        const ticketSufijo = baseClean + `-G${nextContador}`;
 
         const { value: formValues } = await Swal.fire({
             title: '¿Está seguro de reingresar esta orden como garantía?',
@@ -212,6 +220,15 @@ const AdminWizard = () => {
 
     const actualizarPedido = async () => {
         if (!pedido) return;
+        if ((nuevoEstado === 'en reparación' || nuevoEstado === 'listo') && tareaRealizar === 'Presupuestar primero') {
+            Swal.fire({
+                title: 'Presupuesto Requerido',
+                text: "No se puede pasar a reparación sin antes aceptar el presupuesto. Cambie la Tarea a Realizar a 'Presupuesto aceptado, reparar' o 'Reparar de inmediato'.",
+                icon: 'warning',
+                confirmButtonColor: '#2563eb'
+            });
+            return;
+        }
         setLoading(true);
         try {
             const payload = { estado: nuevoEstado };
@@ -251,32 +268,77 @@ const AdminWizard = () => {
             return Swal.fire('Importe inválido', 'Por favor ingresá un importe cobrado válido mayor o igual a cero.', 'warning');
         }
 
+        if (!trabajoRealizado.trim()) {
+            return Swal.fire('Campo requerido', 'Por favor detallá el trabajo realizado para la entrega.', 'warning');
+        }
+
         setGuardandoCierre(true);
         try {
             await serviceApi.cerrarOperacion(pedido.id, {
                 importeCobrado: importe,
                 garantiaActiva,
                 garantiaDias: garantiaActiva ? Number(garantiaDias) : 0,
-                modoGarantia
+                modoGarantia,
+                trabajoRealizado: trabajoRealizado.trim()
             });
 
             Swal.fire({
                 title: '¡Operación Cerrada!',
-                text: 'El equipo ha sido registrado como entregado al cliente.',
+                text: 'El equipo ha sido entregado. ¿Desea imprimir la Orden de Entrega?',
                 icon: 'success',
-                timer: 2000,
-                showConfirmButton: false
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                confirmButtonText: 'Sí, imprimir A4',
+                cancelButtonText: 'No, cerrar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    window.open(`/admin/imprimir-entrega/${pedido.idShort || pedido.idCorto}`, '_blank');
+                }
             });
 
             setMostrarCierreModal(false);
             setPedido(null);
             setBusqueda("");
             setNuevaNota("");
+            setTrabajoRealizado("");
         } catch (err) {
             console.error(err);
             Swal.fire('Error', err.message || 'No se pudo cerrar la operación.', 'error');
         } finally {
             setGuardandoCierre(false);
+        }
+    };
+
+    const ejecutarCancelacion = async () => {
+        if (!pedido) return;
+        if (motivoCancelacion === 'Otros' && !motivoCancelacionDetalle.trim()) {
+            return Swal.fire('Detalle requerido', 'Por favor explicá detalladamente el motivo de la cancelación.', 'warning');
+        }
+
+        setGuardandoCancelacion(true);
+        try {
+            await serviceApi.cancelarPedido(pedido.id, {
+                motivoCancelacion,
+                motivoCancelacionDetalle: motivoCancelacion === 'Otros' ? motivoCancelacionDetalle.trim() : ''
+            });
+
+            Swal.fire({
+                title: '¡Pedido Cancelado!',
+                text: 'La orden ha sido cancelada y archivada con éxito.',
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+            });
+
+            setMostrarCancelarModal(false);
+            setMotivoCancelacion("Presupuesto no aceptado");
+            setMotivoCancelacionDetalle("");
+            ejecutarBusquedaRapida(busqueda);
+        } catch (err) {
+            console.error(err);
+            Swal.fire('Error', err.message || 'No se pudo cancelar el pedido.', 'error');
+        } finally {
+            setGuardandoCancelacion(false);
         }
     };
 
@@ -291,11 +353,22 @@ const AdminWizard = () => {
                 accesorios: accesorios.trim(),
                 tareaRealizar,
                 fechaPrometida,
+                importeCobrado: importeCobrado !== "" ? Number(importeCobrado) : 0
             };
 
             if (isPendiente) {
                 payload.estado = 'ingresado';
                 payload.nuevaNota = "Equipo ingresado físicamente al taller. Recepción completada y etiqueta QR emitida.";
+            } else {
+                // Sincronizar estado si cambió por la tarea a realizar
+                if (nuevoEstado !== pedido.estado) {
+                    payload.estado = nuevoEstado;
+                    if (nuevoEstado === 'presupuesto aceptado') {
+                        payload.nuevaNota = `Presupuesto aceptado por el cliente. Costo estimado: $${importeCobrado || 0}. Listo para iniciar reparación.`;
+                    } else if (nuevoEstado === 'ingresado' && pedido.estado === 'presupuesto aceptado') {
+                        payload.nuevaNota = "Recepción: Presupuesto revertido a pendiente.";
+                    }
+                }
             }
 
             await serviceApi.updatePedido(pedido.id, payload);
@@ -321,7 +394,35 @@ const AdminWizard = () => {
 
 
     const getGarantiaAlert = () => {
-        if (!pedido || pedido.estado !== 'entregado' || !pedido.garantiaActiva || !pedido.garantiaVence) {
+        if (!pedido) return null;
+
+        if (pedido.estado === 'cancelado') {
+            return (
+                <div className="p-6 bg-red-50 border-2 border-red-200 rounded-3xl flex flex-col justify-between items-start gap-2 mb-10 font-sans shadow-sm">
+                    <div className="flex items-start gap-4">
+                        <span className="text-2xl mt-0.5 select-none">❌</span>
+                        <div>
+                            <h4 className="font-extrabold text-xs uppercase tracking-wider text-red-800">Pedido Cancelado</h4>
+                            <p className="text-xs text-red-700 mt-1 leading-relaxed font-medium">
+                                Esta orden de trabajo fue cancelada.
+                            </p>
+                            <div className="mt-2.5 space-y-1">
+                                <p className="text-xs text-zinc-650 font-bold">
+                                    Motivo: <span className="text-red-700 font-extrabold">{pedido.motivoCancelacion || 'No especificado'}</span>
+                                </p>
+                                {pedido.motivoCancelacionDetalle && (
+                                    <p className="text-xs text-zinc-550 italic font-mono bg-white p-2.5 rounded-lg border border-red-150">
+                                        "{pedido.motivoCancelacionDetalle}"
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        if (pedido.estado !== 'entregado' || !pedido.garantiaActiva || !pedido.garantiaVence) {
             return null;
         }
 
@@ -361,7 +462,7 @@ const AdminWizard = () => {
                             Fecha de vencimiento: <span className="font-semibold">{fechaFormateada}</span>
                         </p>
                     </div>
-                    <div className="bg-emerald-600 text-white px-5 py-3 rounded-2xl text-center shrink-0 w-full sm:w-auto">
+                    <div className="bg-emerald-600 text-white px-5 py-3 rounded-2xl text-center shrink-0 w-full sm:w-auto font-sans">
                         <span className="block text-2xl font-black font-mono leading-none">{diasRestantes}</span>
                         <span className="block text-[8px] font-bold uppercase tracking-wider mt-1">Días Restantes</span>
                     </div>
@@ -384,6 +485,73 @@ const AdminWizard = () => {
                     <div className="bg-slate-300 text-slate-650 px-5 py-3 rounded-2xl text-center shrink-0">
                         <span className="block text-2xl font-black font-mono leading-none">0</span>
                         <span className="block text-[8px] font-bold uppercase tracking-wider mt-1">Días</span>
+                    </div>
+                </div>
+            );
+        }
+    };
+
+    const getListoAlert = () => {
+        if (!pedido || pedido.estado !== 'listo') {
+            return null;
+        }
+
+        const ahora = new Date();
+        let listoFecha;
+        const val = pedido.fechaListo || pedido.actualizado || pedido.fechaCreacion;
+        if (val) {
+            if (typeof val === 'object') {
+                if (val._seconds !== undefined) {
+                    listoFecha = new Date(val._seconds * 1000);
+                } else if (val.seconds !== undefined) {
+                    listoFecha = new Date(val.seconds * 1000);
+                } else {
+                    listoFecha = new Date(val);
+                }
+            } else {
+                listoFecha = new Date(val);
+            }
+        } else {
+            listoFecha = ahora;
+        }
+
+        const diffMs = ahora.getTime() - listoFecha.getTime();
+        const diasTranscurridos = Math.max(0, Math.floor(diffMs / (24 * 60 * 60 * 1000)));
+        const diasRestantes = 90 - diasTranscurridos;
+
+        if (diasTranscurridos >= 90) {
+            return (
+                <div className="p-6 bg-red-50 border-2 border-red-200 rounded-3xl flex flex-col justify-between items-start gap-4 mb-10 font-sans shadow-sm animate-pulse">
+                    <div>
+                        <span className="inline-flex items-center gap-1 bg-red-600 text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full mb-2 animate-bounce">
+                            ⚠️ PLAZO DE RETIRO EXCEDIDO
+                        </span>
+                        <h4 className="font-extrabold text-red-800 text-sm uppercase">
+                            Equipo a disposición del servicio técnico (Leyes 2525 y 2526)
+                        </h4>
+                        <p className="text-xs text-red-700 mt-1 leading-relaxed font-medium">
+                            El equipo se encuentra listo para entrega desde hace <span className="font-bold">{diasTranscurridos} días</span>. Al haber superado el límite legal de 90 días sin ser retirado del local, el taller puede disponer del mismo según los términos de las leyes vigentes 2525 y 2526.
+                        </p>
+                    </div>
+                </div>
+            );
+        } else {
+            return (
+                <div className="p-6 bg-amber-50 border-2 border-amber-200 rounded-3xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-10 font-sans shadow-sm">
+                    <div>
+                        <span className="inline-flex items-center gap-1 bg-amber-600 text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full mb-2">
+                            ⏳ Listo para retirar
+                        </span>
+                        <h4 className="font-bold text-slate-800 text-sm">
+                            El equipo está reparado y listo para ser entregado.
+                        </h4>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Quedan <span className="font-semibold text-amber-700">{diasRestantes} días</span> de plazo antes de que quede a disposición del taller bajo Ley 2525/6.
+                        </p>
+                    </div>
+                    <div className="bg-amber-500 text-white px-5 py-3 rounded-2xl text-center shrink-0 w-full sm:w-auto font-sans">
+                        <span className="block text-2xl font-black font-mono leading-none">{diasTranscurridos}</span>
+                        <span className="block text-[8px] font-bold uppercase tracking-wider mt-1">Días Listo</span>
                     </div>
                 </div>
             );
@@ -432,45 +600,52 @@ const AdminWizard = () => {
             </div>
 
             {/* BUSCADOR */}
-            <div className="flex gap-3 mb-12">
+            <div className="flex flex-col sm:flex-row gap-3 mb-12">
                 <div className="relative flex-1">
                     <input 
                         type="text" 
-                        placeholder="ID CORTO (EJ: SJ-A1B2)" 
-                        className="w-full p-5 rounded-2xl border-2 border-slate-200 uppercase font-black text-slate-700 focus:border-blue-600 outline-none transition-all shadow-sm"
+                        placeholder="Nº DE ORDEN O CONSULTA (EJ: 17666 o 584920)" 
+                        className="w-full p-4 md:p-5 rounded-2xl border-2 border-slate-200 uppercase font-black text-slate-700 focus:border-blue-600 outline-none transition-all shadow-sm text-xs md:text-sm"
                         value={busqueda}
                         onChange={(e) => setBusqueda(e.target.value.toUpperCase())}
                     />
                 </div>
-                <button 
-                    onClick={() => setIsScanning(true)}
-                    className="bg-blue-600 text-white px-6 rounded-2xl hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all shadow-lg"
-                    title="Escanear QR"
-                >
-                    <QrCode size={24} />
-                </button>
-                <button 
-                    onClick={() => ejecutarBusquedaRapida(busqueda)} 
-                    className="bg-black text-white px-8 rounded-2xl hover:bg-slate-800 transition-all flex items-center gap-2"
-                >
-                    <Search size={20} /> <span className="hidden md:inline font-bold">BUSCAR</span>
-                </button>
+                <div className="flex gap-2">
+                    <button 
+                        onClick={() => setIsScanning(true)}
+                        className="bg-blue-600 text-white px-6 py-4 rounded-2xl hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all shadow-lg flex-1 sm:flex-none flex items-center justify-center cursor-pointer"
+                        title="Escanear QR"
+                    >
+                        <QrCode size={24} />
+                    </button>
+                    <button 
+                        onClick={() => ejecutarBusquedaRapida(busqueda)} 
+                        className="bg-black text-white px-8 py-4 rounded-2xl hover:bg-slate-800 transition-all flex-1 sm:flex-none flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <Search size={20} /> <span className="font-bold">BUSCAR</span>
+                    </button>
+                </div>
             </div>
 
             {/* FORMULARIO DE EDICIÓN */}
             {pedido ? (
-                <div className="bg-white rounded-[50px] p-8 md:p-12 shadow-2xl border border-slate-100 transition-all space-y-8">
-                    <div className="flex flex-col lg:flex-row gap-8 mb-8">
+                <div className="bg-white rounded-[30px] md:rounded-[50px] p-5 md:p-12 shadow-2xl border border-slate-100 transition-all space-y-8">
+                    <div className="flex flex-col lg:flex-row gap-8 mb-8 items-center lg:items-start text-center lg:text-left">
                         <PedidoQR pedido={pedido} size="md" className="shrink-0" />
-                        <div className="flex-1 flex flex-col sm:flex-row justify-between gap-4">
+                        <div className="flex-1 flex flex-col sm:flex-row justify-between gap-4 w-full">
                             <div>
-                            <span className="text-blue-600 font-black uppercase text-[10px] tracking-[0.3em]">Pedido Identificado</span>
-                            <h2 className="font-newtown text-4xl italic uppercase text-slate-900">{pedido.equipo}</h2>
-                            <p className="text-slate-400 font-bold italic">{pedido.modelo || 'Sin modelo'}</p>
-                        </div>
-                            <div className="flex flex-col items-end gap-2 shrink-0">
-                                <div className="bg-slate-100 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider text-center w-full">
-                                    {formatTicket(pedido)}
+                                <span className="text-blue-600 font-black uppercase text-[10px] tracking-[0.3em]">Pedido Identificado</span>
+                                <h2 className="font-newtown text-2xl md:text-4xl italic uppercase text-slate-900 mt-1">{pedido.equipo}</h2>
+                                <p className="text-slate-400 font-bold italic">{pedido.modelo || 'Sin modelo'}</p>
+                            </div>
+                            <div className="flex flex-col items-center sm:items-end gap-2 shrink-0">
+                                <div className={`px-4 py-1.5 rounded-xl border border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] text-[10px] font-black uppercase tracking-wider text-center w-full max-w-[200px] ${
+                                    pedido.estado === 'pendiente' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-800'
+                                }`}>
+                                    <span className="block text-[8px] opacity-75 leading-none mb-0.5">
+                                        {pedido.estado === 'pendiente' ? 'Consulta Web' : 'Orden de Trabajo'}
+                                    </span>
+                                    <span className="font-mono text-xs">{formatTicket(pedido)}</span>
                                 </div>
                                 <div className="flex gap-2">
                                     <button 
@@ -489,7 +664,7 @@ const AdminWizard = () => {
                                     </button>
                                 </div>
                             </div>
-                            </div>
+                        </div>
 
                     </div>
 
@@ -504,12 +679,29 @@ const AdminWizard = () => {
                                 </p>
                             </div>
                         </div>
-                    ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
-                            {['ingresado', 'en reparación', 'listo'].map((est) => (
+                    ) : pedido.estado === 'entregado' || pedido.estado === 'cancelado' ? null : (
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
+                            {['ingresado', 'presupuesto aceptado', 'en reparación', 'listo'].map((est) => (
                                 <button
                                     key={est}
-                                    onClick={() => setNuevoEstado(est)}
+                                    type="button"
+                                    onClick={() => {
+                                        if ((est === 'en reparación' || est === 'listo') && tareaRealizar === 'Presupuestar primero') {
+                                            Swal.fire({
+                                                title: 'Presupuesto Requerido',
+                                                text: "Este equipo está marcado para 'Presupuestar primero'. Debes cambiar la Tarea a Realizar a 'Presupuesto aceptado, reparar' o 'Reparar de inmediato' para poder pasarlo a reparación.",
+                                                icon: 'warning',
+                                                confirmButtonColor: '#2563eb'
+                                            });
+                                            return;
+                                        }
+                                        if (est === 'presupuesto aceptado') {
+                                            setTareaRealizar('Presupuesto aceptado, reparar');
+                                        } else if (est === 'ingresado' && tareaRealizar === 'Presupuesto aceptado, reparar') {
+                                            setTareaRealizar('Presupuestar primero');
+                                        }
+                                        setNuevoEstado(est);
+                                    }}
                                     className={`p-4 rounded-2xl border-2 font-black uppercase text-[10px] tracking-widest transition-all ${
                                         nuevoEstado === est 
                                         ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-200 scale-105' 
@@ -522,8 +714,9 @@ const AdminWizard = () => {
                         </div>
                     )}
 
-                    {/* ALERTA DE GARANTÍA SI ESTÁ ENTREGADO */}
+                    {/* ALERTA DE GARANTÍA SI ESTÁ ENTREGADO / CANCELADO / LISTO */}
                     {getGarantiaAlert()}
+                    {getListoAlert()}
 
                     {/* REPORTE DE FALLA */}
                     <div className="p-6 bg-blue-50 rounded-3xl border-2 border-blue-100 relative">
@@ -664,10 +857,19 @@ const AdminWizard = () => {
                                 <select
                                     className="w-full p-4 rounded-xl border-2 border-black bg-white font-bold text-xs focus:border-blue-600 outline-none cursor-pointer text-zinc-700 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
                                     value={tareaRealizar}
-                                    onChange={(e) => setTareaRealizar(e.target.value)}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        setTareaRealizar(val);
+                                        if (val === 'Presupuesto aceptado, reparar') {
+                                            setNuevoEstado('presupuesto aceptado');
+                                        } else if (val === 'Presupuestar primero') {
+                                            setNuevoEstado('ingresado');
+                                        }
+                                    }}
                                 >
                                     <option value="Presupuestar primero">Presupuestar primero</option>
                                     <option value="Reparar de inmediato">Reparar de inmediato</option>
+                                    <option value="Presupuesto aceptado, reparar">Presupuesto aceptado, reparar</option>
                                 </select>
                             </div>
 
@@ -679,6 +881,18 @@ const AdminWizard = () => {
                                     className="w-full p-4 rounded-xl border-2 border-black bg-white font-bold text-xs focus:border-blue-600 outline-none transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] cursor-pointer"
                                     value={fechaPrometida}
                                     onChange={(e) => setFechaPrometida(e.target.value)}
+                                />
+                            </div>
+
+                            {/* Presupuesto / Costo Estimado */}
+                            <div>
+                                <label className="block text-[9px] font-black uppercase text-zinc-400 tracking-wider mb-2">Presupuesto / Costo ($)</label>
+                                <input 
+                                    type="number" 
+                                    placeholder="Ej: 45000" 
+                                    className="w-full p-4 rounded-xl border-2 border-black bg-white font-bold text-xs focus:border-blue-600 outline-none transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+                                    value={importeCobrado}
+                                    onChange={(e) => setImporteCobrado(e.target.value)}
                                 />
                             </div>
                         </div>
@@ -702,6 +916,8 @@ const AdminWizard = () => {
                             telefonoCliente={pedido.telefono}
                             numeroOrden={formatTicket(pedido)}
                             montoPresupuesto={pedido.importeCobrado || 0}
+                            equipo={pedido.tipoEquipo && pedido.tipoEquipo !== 'No provisto' && pedido.tipoEquipo !== 'NO PROVISTO' ? pedido.tipoEquipo : pedido.equipo}
+                            marca={pedido.marca && pedido.marca !== 'No provisto' && pedido.marca !== 'NO PROVISTO' ? pedido.marca : ''}
                         />
                     </div>
 
@@ -721,13 +937,22 @@ const AdminWizard = () => {
                             </div>
 
                             {pedido.estado === 'entregado' && (
-                                <button 
-                                    onClick={handleReingresarClick}
-                                    type="button"
-                                    className="w-full bg-amber-600 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-amber-700 transition-all shadow-xl flex items-center justify-center gap-4 mb-4"
-                                >
-                                    🛡️ REINGRESAR POR GARANTÍA
-                                </button>
+                                <>
+                                    <button 
+                                        onClick={() => window.open(`/admin/imprimir-entrega/${pedido.idShort || pedido.idCorto}`, '_blank')}
+                                        type="button"
+                                        className="w-full bg-blue-600 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-blue-700 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 shadow-xl flex items-center justify-center gap-4 mb-4"
+                                    >
+                                        🖨️ ORDEN DE ENTREGA
+                                    </button>
+                                    <button 
+                                        onClick={handleReingresarClick}
+                                        type="button"
+                                        className="w-full bg-white border-2 border-black text-black py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-black hover:text-white hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 shadow-xl flex items-center justify-center gap-4 mb-4"
+                                    >
+                                        🛡️ REINGRESAR POR GARANTÍA
+                                    </button>
+                                </>
                             )}
 
                             {pedido.estado === 'listo' && (
@@ -736,10 +961,11 @@ const AdminWizard = () => {
                                         setImporteCobrado(pedido.importeCobrado !== undefined && pedido.importeCobrado !== null ? String(pedido.importeCobrado) : "");
                                         setGarantiaActiva(true);
                                         setGarantiaDias(60);
+                                        setTrabajoRealizado("");
                                         setMostrarCierreModal(true);
                                     }}
                                     type="button"
-                                    className="w-full bg-emerald-600 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-emerald-700 transition-all shadow-xl flex items-center justify-center gap-4 mb-4"
+                                    className="w-full bg-emerald-600 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-emerald-700 transition-all shadow-xl flex items-center justify-center gap-4 mb-4 cursor-pointer"
                                 >
                                     <CheckCircle /> ENTREGAR Y CERRAR
                                 </button>
@@ -748,7 +974,7 @@ const AdminWizard = () => {
                             <button 
                                 onClick={actualizarPedido}
                                 disabled={loading}
-                                className="w-full bg-slate-900 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-blue-600 transition-all shadow-xl flex items-center justify-center gap-4 group"
+                                className="w-full bg-slate-900 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl hover:bg-blue-600 transition-all shadow-xl flex items-center justify-center gap-4 group cursor-pointer mb-4"
                             >
                                 {loading ? 'Sincronizando...' : (
                                     <>
@@ -757,6 +983,20 @@ const AdminWizard = () => {
                                     </>
                                 )}
                             </button>
+
+                            {pedido.estado !== 'entregado' && pedido.estado !== 'cancelado' && (
+                                <button 
+                                    onClick={() => {
+                                        setMotivoCancelacion("Presupuesto no aceptado");
+                                        setMotivoCancelacionDetalle("");
+                                        setMostrarCancelarModal(true);
+                                    }}
+                                    type="button"
+                                    className="w-full bg-red-600 hover:bg-red-700 text-white py-6 rounded-[30px] font-newtown italic uppercase text-2xl transition-all shadow-xl flex items-center justify-center gap-4 cursor-pointer"
+                                >
+                                    <Trash2 size={24} /> CANCELAR PEDIDO
+                                </button>
+                            )}
                         </>
                     )}
 
@@ -814,6 +1054,20 @@ const AdminWizard = () => {
                                                     🛡️ Equipo en Garantía. Costo de entrega: $0. Se conservará el cobro original de ${pedido.importeCobrado || 0}.
                                                 </p>
                                             )}
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-[10px] font-black uppercase text-zinc-400 mb-2 tracking-wider">
+                                                Trabajo Realizado *
+                                            </label>
+                                            <textarea
+                                                rows="3"
+                                                placeholder="Ej: CAMBIO DE RULEMANES Y RETEN, LIMPIEZA GRAL"
+                                                className="w-full p-4 rounded-2xl border-2 border-zinc-200 font-bold focus:border-blue-600 outline-none transition-all text-sm resize-none text-black"
+                                                value={trabajoRealizado}
+                                                onChange={(e) => setTrabajoRealizado(e.target.value.toUpperCase())}
+                                                required
+                                            />
                                         </div>
 
                                         <div className="flex items-center justify-between p-4 bg-zinc-50 rounded-2xl border border-zinc-200">
@@ -898,6 +1152,90 @@ const AdminWizard = () => {
                                                 className="flex-1 py-4 bg-black hover:bg-blue-600 text-white rounded-2xl font-bold uppercase tracking-wider text-xs transition-colors disabled:opacity-40"
                                             >
                                                 {guardandoCierre ? 'Entregando...' : 'Cerrar Operación'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            </div>
+                        )}
+                    </AnimatePresence>
+
+                    {/* MODAL DE CANCELACIÓN EN WIZARD */}
+                    <AnimatePresence>
+                        {mostrarCancelarModal && (
+                            <div
+                                className="fixed inset-0 z-55 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 font-sans text-black"
+                                onClick={() => setMostrarCancelarModal(false)}
+                            >
+                                <motion.div
+                                    initial={{ scale: 0.95, opacity: 0 }}
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    exit={{ scale: 0.95, opacity: 0 }}
+                                    className="bg-white border-4 border-black rounded-[40px] shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] p-8 max-w-md w-full relative"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <button
+                                        onClick={() => setMostrarCancelarModal(false)}
+                                        className="absolute top-6 right-6 p-2 rounded-full border border-zinc-200 hover:border-black text-zinc-500 hover:text-black transition-colors cursor-pointer"
+                                    >
+                                        <X size={16} />
+                                    </button>
+
+                                    <div className="flex items-center gap-3 mb-6">
+                                        <div className="bg-red-100 text-red-700 p-3 rounded-2xl border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                                            <X size={24} className="stroke-[3px]" />
+                                        </div>
+                                        <div>
+                                            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Cancelar Pedido</span>
+                                            <h3 className="font-newtown text-xl uppercase italic leading-none">{pedido.equipo}</h3>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-5">
+                                        <div>
+                                            <label className="block text-[10px] font-black uppercase text-zinc-400 mb-2 tracking-wider">
+                                                Motivo de Cancelación *
+                                            </label>
+                                            <select
+                                                className="w-full p-4 rounded-2xl border-2 border-zinc-200 bg-white font-bold text-sm focus:border-red-650 outline-none cursor-pointer text-zinc-700"
+                                                value={motivoCancelacion}
+                                                onChange={(e) => setMotivoCancelacion(e.target.value)}
+                                            >
+                                                <option value="Presupuesto no aceptado">Presupuesto no aceptado</option>
+                                                <option value="Cliente arrepentido">Cliente arrepentido</option>
+                                                <option value="Otros">Otros</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-[10px] font-black uppercase text-zinc-400 mb-2 tracking-wider">
+                                                Detalle del Motivo {motivoCancelacion === 'Otros' ? '*' : '(Opcional)'}
+                                            </label>
+                                            <textarea
+                                                rows="3"
+                                                placeholder={motivoCancelacion === 'Otros' ? "Detalle obligatorio del motivo de la cancelación..." : "Detalle opcional..."}
+                                                className="w-full p-4 rounded-2xl border-2 border-zinc-200 font-bold focus:border-red-655 outline-none transition-all text-sm resize-none text-black"
+                                                value={motivoCancelacionDetalle}
+                                                onChange={(e) => setMotivoCancelacionDetalle(e.target.value)}
+                                                required={motivoCancelacion === 'Otros'}
+                                            />
+                                        </div>
+
+                                        <div className="flex gap-3 pt-4">
+                                            <button
+                                                type="button"
+                                                onClick={() => setMostrarCancelarModal(false)}
+                                                className="flex-1 py-4 border-2 border-black rounded-2xl font-bold uppercase tracking-wider text-xs hover:bg-black hover:text-white transition-colors cursor-pointer"
+                                            >
+                                                Volver
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={ejecutarCancelacion}
+                                                disabled={guardandoCancelacion}
+                                                className="flex-1 py-4 bg-red-600 hover:bg-red-700 text-white rounded-2xl font-bold uppercase tracking-wider text-xs transition-colors disabled:opacity-40 cursor-pointer"
+                                            >
+                                                {guardandoCancelacion ? 'Cancelando...' : 'Confirmar Cancelación'}
                                             </button>
                                         </div>
                                     </div>

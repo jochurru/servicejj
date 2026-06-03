@@ -9,23 +9,20 @@ function generatePedidoId(date = new Date()) {
     );
 }
 
-function generateIdCorto() {
-    return `SJ-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+function generateIdCorto(esTemporal = false) {
+    // Generate a 6-digit random number as string
+    return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
 function normalizeTicket(idCorto) {
+    if (!idCorto) return '';
     let ticket = idCorto.trim().toUpperCase();
     
     // Strip warranty suffix if present (e.g. -G1, -G2)
     ticket = ticket.replace(/-G\d+$/, '');
 
-    if (ticket.startsWith('SJ-SJ-')) {
-        ticket = ticket.replace('SJ-SJ-', 'SJ-');
-    } else if (!ticket.startsWith('SJ-')) {
-        ticket = `SJ-${ticket}`;
-    }
-
     return ticket;
 }
 
 module.exports = { generatePedidoId, generateIdCorto, normalizeTicket };
+

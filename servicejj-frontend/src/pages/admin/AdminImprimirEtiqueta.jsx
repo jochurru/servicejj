@@ -107,28 +107,60 @@ const AdminImprimirEtiqueta = () => {
         : '';
 
     return (
-        <div className="bg-white min-h-screen flex flex-col items-center p-4 print:p-0">
-            {/* ESTILO POS TÉRMICO ESTRICTO - FUERZA ANCHURA CONTINUA */}
+        <div className="bg-white min-h-screen print:min-h-0 print:h-auto flex flex-col items-center p-4 print:p-0">
+            {/* ESTILO POS TÉRMICO ESTRICTO - FUERZA FORMATO DINÁMICO SÚPER COMPACTO */}
             <style dangerouslySetInnerHTML={{__html: `
                 @media print {
-                    body { background: white !important; margin: 0 !important; padding: 0 !important; }
-                    /* Formato para impresora térmica continua (58mm/80mm) */
+                    html, body, #root, .min-h-screen {
+                        min-height: 0 !important;
+                        height: auto !important;
+                        background: white !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                    }
+                    /* Formato estricto para rollo térmico continuo de 80mm */
                     @page { 
-                        size: auto; 
+                        size: 80mm auto; 
                         margin: 0 !important; 
                     }
                     header, footer { display: none !important; }
                     .no-print { display: none !important; }
+                    
+                    /* Contenedor súper compacto para evitar desbordes en cualquier caso */
+                    .thermal-label {
+                        width: 80mm !important;
+                        height: auto !important;
+                        max-height: 120mm !important;
+                        padding: 2.5mm !important;
+                        box-sizing: border-box !important;
+                        margin: 0 auto !important;
+                        border: none !important;
+                        display: flex !important;
+                        flex-direction: column !important;
+                        justify-content: flex-start !important;
+                        background: white !important;
+                        page-break-inside: avoid !important;
+                        break-inside: avoid !important;
+                    }
+                    .thermal-label img {
+                        width: 80px !important;
+                        height: 80px !important;
+                        margin: 0 auto !important;
+                    }
+                    .thermal-label h1 { font-size: 13px !important; margin-bottom: 1px !important; }
+                    .thermal-label h2 { font-size: 18px !important; margin-top: 2px !important; margin-bottom: 2px !important; }
+                    .thermal-label p, .thermal-label div, .thermal-label span, .thermal-label strong { font-size: 8.5px !important; line-height: 1.15 !important; }
+                    .thermal-label .font-mono { font-size: 8px !important; }
                 }
             `}} />
 
             {/* BOTÓN MANUAL DE RESPALDO (OCULTO EN IMPRESIÓN) */}
             <div className="no-print mb-6 flex gap-2">
                 <button 
-                    onClick={() => navigate(-1)}
+                    onClick={() => window.close()}
                     className="border border-zinc-300 text-zinc-650 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider"
                 >
-                    Atrás
+                    Cerrar pestaña
                 </button>
                 <button 
                     onClick={() => window.print()}
@@ -139,7 +171,7 @@ const AdminImprimirEtiqueta = () => {
             </div>
 
             {/* CONTENEDOR DE LA ETIQUETA - AJUSTADO PARA ROLLOS DE 58mm A 80mm */}
-            <div className="w-[74mm] max-w-[80mm] border-2 border-dashed border-black p-4 text-black text-center bg-white print:border-none print:w-full print:p-2">
+            <div className="w-[74mm] max-w-[80mm] border-2 border-dashed border-black p-4 text-black text-center bg-white thermal-label print:border-none print:w-full print:p-2">
                 
                 {/* LOGO E IDENTIFICADOR */}
                 <h1 className="font-newtown italic uppercase text-lg leading-none border-b border-black pb-1.5">
@@ -162,7 +194,8 @@ const AdminImprimirEtiqueta = () => {
 
                 {/* DETALLE REDUCIDO MONOESPACIADO */}
                 <div className="mt-3 pt-2.5 border-t border-dashed border-black text-left font-mono text-[9px] space-y-1 leading-tight">
-                    <p className="truncate"><strong>EQ:</strong> {pedido.equipo}</p>
+                    <p className="truncate"><strong>EQ:</strong> {pedido.tipoEquipo || pedido.equipo || 'No provisto'}</p>
+                    <p className="truncate"><strong>MA:</strong> {pedido.marca || 'No provista'}</p>
                     <p className="truncate"><strong>MD:</strong> {pedido.modelo || 'No provisto'}</p>
                     <p className="truncate"><strong>CL:</strong> {pedido.nombre}</p>
                     <p className="truncate"><strong>TEL:</strong> {pedido.telefono}</p>

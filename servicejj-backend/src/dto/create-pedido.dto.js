@@ -9,13 +9,15 @@ function parseCreatePedido(body) {
         clienteId,
         origen,
         domicilio,
+        barrio,
         telefonoFijo,
         tipoEquipo,
         marca,
         nroSerie,
         accesorios,
         tareaRealizar,
-        fechaPrometida
+        fechaPrometida,
+        accion
     } = body;
 
     return {
@@ -28,13 +30,15 @@ function parseCreatePedido(body) {
         clienteId: clienteId ?? null,
         origen: origen ?? 'online',
         domicilio: domicilio ?? '',
+        barrio: barrio ?? '',
         telefonoFijo: telefonoFijo ?? '',
         tipoEquipo: tipoEquipo ?? '',
         marca: marca ?? '',
         nroSerie: nroSerie ?? '',
         accesorios: accesorios ?? '',
         tareaRealizar: tareaRealizar ?? '',
-        fechaPrometida: fechaPrometida ?? ''
+        fechaPrometida: fechaPrometida ?? '',
+        accion: accion ?? ''
     };
 }
 

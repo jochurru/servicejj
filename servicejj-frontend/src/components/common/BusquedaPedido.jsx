@@ -67,43 +67,48 @@ const BusquedaPedido = () => {
 
   return (
     <div className="p-6 md:p-8 bg-white border border-neutral-200 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.06)] relative">
+      {/* OVERLAY DEL SCANNER */}
       {isScanning && (
-        <div className="absolute inset-0 z-50 bg-white rounded-2xl p-5 flex flex-col items-center justify-between border-4 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-          <div className="w-full flex justify-between items-center mb-2">
-            <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Escáner de QR</span>
-            <button 
-              type="button" 
-              onClick={() => setIsScanning(false)} 
-              className="p-1.5 rounded-lg bg-zinc-100 hover:bg-red-500 hover:text-white text-zinc-700 transition-all border-2 border-black"
-            >
-              <X size={14} />
-            </button>
-          </div>
+        <div className="fixed inset-0 z-[100] bg-zinc-900/95 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white p-6 rounded-[40px] border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] relative flex flex-col items-center gap-5 text-black">
+            <div className="w-full flex justify-between items-center border-b-2 border-dashed border-zinc-200 pb-3">
+              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Escáner de Ticket</span>
+              <button 
+                type="button" 
+                onClick={() => setIsScanning(false)} 
+                className="p-2 rounded-xl bg-zinc-100 hover:bg-red-500 hover:text-white text-zinc-700 transition-all border-2 border-black"
+              >
+                <X size={16} />
+              </button>
+            </div>
 
-          <div id="reader-home" className="w-full aspect-square overflow-hidden rounded-xl bg-black border-2 border-black" />
+            <div id="reader-home" className="w-full aspect-square overflow-hidden rounded-[30px] bg-black border-2 border-black" />
 
-          <div className="w-full text-center mt-3">
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-400 animate-pulse mb-3">Escaneando...</p>
-            <button
-              type="button"
-              onClick={() => setIsScanning(false)}
-              className="w-full py-2.5 bg-black hover:bg-red-600 text-white font-newtown italic uppercase text-[10px] rounded-xl border-2 border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transition-all active:translate-y-0.5 active:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]"
-            >
-              Cancelar Escaneo
-            </button>
+            <div className="w-full text-center">
+              <p className="text-zinc-500 font-newtown italic tracking-widest animate-pulse text-xs mb-4">
+                Escaneando QR del comprobante...
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsScanning(false)}
+                className="w-full py-4 bg-black hover:bg-red-600 text-white font-newtown italic uppercase text-xs rounded-2xl border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all active:translate-y-0.5 active:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"
+              >
+                Cancelar Escaneo
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       <span className="badge mb-4">Seguimiento</span>
       <h3 className="font-newtown text-2xl mb-2">Consultá tu reparación</h3>
-      <p className="text-sm text-neutral-500 mb-6">Ingresá tu ticket SJ-XXXX o escaneá el QR.</p>
+      <p className="text-sm text-neutral-500 mb-6">Ingresá tu número de ticket o escaneá el QR.</p>
 
       <form onSubmit={handleBuscar} className="space-y-3">
         <div className="relative">
           <input
             type="text"
-            placeholder="Ej: SJ-X4Y8"
+            placeholder="Ej: 17666 o 584920"
             value={idTicket}
             onChange={(e) => setIdTicket(e.target.value)}
             className="input-field uppercase pr-14"

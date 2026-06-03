@@ -11,8 +11,7 @@ export function formatTicket(pedidoOrId, count = 0) {
         idCorto = String(pedidoOrId);
     }
     
-    const id = String(idCorto).trim().toUpperCase();
-    let base = id.startsWith('SJ-SJ-') ? id.replace('SJ-SJ-', 'SJ-') : (id.startsWith('SJ-') ? id : `SJ-${id}`);
+    let base = String(idCorto).trim().toUpperCase();
     
     if (counter > 0) {
         base = `${base}-G${counter}`;
@@ -28,9 +27,6 @@ export function normalizeTicket(idCorto) {
     // Strip warranty suffix if present
     ticket = ticket.replace(/-G\d+$/, '');
     
-    if (!ticket.startsWith('SJ-')) {
-        ticket = `SJ-${ticket}`;
-    }
     return ticket;
 }
 
@@ -47,3 +43,4 @@ export function buildPublicSeguimientoUrl(idCorto) {
     if (!base) return '';
     return `${base}/seguimiento/${encodeURIComponent(ticket)}`;
 }
+

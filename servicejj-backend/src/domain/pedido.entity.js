@@ -1,4 +1,4 @@
-const ESTADOS = ['pendiente', 'ingresado', 'en reparación', 'listo', 'entregado', 'cancelado'];
+const ESTADOS = ['pendiente', 'ingresado', 'presupuesto aceptado', 'en reparación', 'listo', 'entregado', 'cancelado'];
 
 function buildPedidoPayload({ pedidoId, idCorto, dto, fotosUrls, fechaCreacion, qrUrl, qrContenido }) {
     const tipoEquipoVal = dto.tipoEquipo ? dto.tipoEquipo.trim().toUpperCase() : '';
@@ -31,7 +31,9 @@ function buildPedidoPayload({ pedidoId, idCorto, dto, fotosUrls, fechaCreacion, 
         marca: marcaVal || 'No provisto',
         nroSerie: dto.nroSerie ? dto.nroSerie.trim().toUpperCase() : 'SIN NÚMERO',
         accesorios: dto.accesorios ? dto.accesorios.trim().toUpperCase() : 'NINGUNO',
-        tareaRealizar: dto.tareaRealizar ? dto.tareaRealizar.trim() : 'Presupuestar primero',
+        tareaRealizar: dto.accion 
+            ? (dto.accion === 'Reparar directamente' ? 'Reparar de inmediato' : 'Presupuestar primero')
+            : (dto.tareaRealizar ? dto.tareaRealizar.trim() : 'Presupuestar primero'),
         fechaPrometida: dto.fechaPrometida ? dto.fechaPrometida.trim() : 'Llamar a partir del día'
     };
 }

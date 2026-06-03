@@ -22,7 +22,10 @@ function createApp() {
     });
 
     const whitelist = [
+        'https://servicejj.com.ar',
+        'https://www.servicejj.com.ar',
         'https://api-servicejj.web.app',
+        'https://api-servicejj.firebaseapp.com',
         'http://localhost:5173',
         'http://127.0.0.1:5173',
         'http://localhost:5174',

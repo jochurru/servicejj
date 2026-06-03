@@ -79,9 +79,6 @@ function normalizeTicket(idCorto) {
     let ticket = idCorto.trim().toUpperCase();
     // Strip warranty suffix if present, e.g. -G1, -G2
     ticket = ticket.replace(/-G\d+$/, '');
-    if (!ticket.startsWith('SJ-')) {
-        ticket = `SJ-${ticket}`;
-    }
     return ticket;
 }
 
@@ -118,11 +115,11 @@ export const serviceApi = {
     deletePedido: async (id) =>
         adminFetch(`/pedidos/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-    cerrarOperacion: async (id, { importeCobrado, garantiaActiva, garantiaDias, modoGarantia }) =>
+    cerrarOperacion: async (id, { importeCobrado, garantiaActiva, garantiaDias, modoGarantia, trabajoRealizado }) =>
         adminFetch(`/pedidos/${encodeURIComponent(id)}/cerrar`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ importeCobrado, garantiaActiva, garantiaDias, modoGarantia }),
+            body: JSON.stringify({ importeCobrado, garantiaActiva, garantiaDias, modoGarantia, trabajoRealizado }),
         }),
 
     reingresarGarantia: async (id, { nota, accesorios }) =>
@@ -130,6 +127,13 @@ export const serviceApi = {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ nota, accesorios }),
+        }),
+
+    cancelarPedido: async (id, { motivoCancelacion, motivoCancelacionDetalle }) =>
+        adminFetch(`/pedidos/${encodeURIComponent(id)}/cancelar`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ motivoCancelacion, motivoCancelacionDetalle }),
         }),
 
     triggerCleanupCron: async () =>

@@ -212,6 +212,7 @@ const MisPedidos = () => {
                         <p className="text-[10px] uppercase tracking-widest mb-1 opacity-70 flex items-center justify-center gap-2 mx-auto">
                             {pedido.estado === 'pendiente' && <Clock size={12} className="text-orange-500 font-bold" />}
                             {pedido.estado === 'ingresado' && <ClipboardList size={12} className="text-blue-500 font-bold" />}
+                            {pedido.estado === 'presupuesto aceptado' && <ClipboardList size={12} className="text-emerald-500 font-bold" />}
                             {pedido.estado === 'en reparación' && <Hammer size={12} className="text-blue-500 font-bold" />}
                             {pedido.estado === 'listo' && <CheckCircle size={12} className="text-emerald-500 font-bold" />}
                             {pedido.estado === 'entregado' && <ShieldCheck size={12} className="text-emerald-500 font-bold" />}
@@ -322,7 +323,7 @@ const MisPedidos = () => {
                             <div className="relative z-10 flex flex-col items-center gap-2">
                                 <div className={`w-5 h-5 rounded-full border-4 border-white ring-2 ${
                                     isHistorical ? 'ring-zinc-300 bg-zinc-300' :
-                                    pedido.estado === 'ingresado' || pedido.estado === 'en reparación' || pedido.estado === 'listo' || pedido.estado === 'entregado'
+                                    pedido.estado === 'ingresado' || pedido.estado === 'presupuesto aceptado' || pedido.estado === 'en reparación' || pedido.estado === 'listo' || pedido.estado === 'entregado'
                                     ? 'ring-blue-600 bg-blue-600' 
                                     : 'ring-slate-200 bg-slate-200'
                                 }`}></div>
@@ -506,14 +507,14 @@ const MisPedidos = () => {
                             Vincular Reparación
                         </h3>
                         <p className="text-xs text-zinc-500 text-center mb-6 leading-relaxed">
-                            Ingresá el código del ticket (ej: SJ-A1B2) y el correo o teléfono que proporcionaste en el mostrador.
+                            Ingresá el número de la orden o consulta (ej: 17666 o 584920) y el correo o teléfono que proporcionaste en el taller.
                         </p>
                         <form onSubmit={handleReclamarManual} className="space-y-4">
                             <div>
                                 <label className="label-field block text-[10px] font-black uppercase text-zinc-400 mb-2">Código del Ticket *</label>
                                 <input
                                     type="text"
-                                    placeholder="EJ: SJ-A1B2"
+                                    placeholder="EJ: 17666 o 584920"
                                     className="w-full p-4 rounded-xl border border-zinc-250 uppercase font-black focus:border-blue-600 outline-none text-sm"
                                     value={idCortoReclamar}
                                     onChange={(e) => setIdCortoReclamar(e.target.value.toUpperCase())}

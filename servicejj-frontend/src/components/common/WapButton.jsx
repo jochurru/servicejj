@@ -21,7 +21,7 @@ return (
     href={link}
     target="_blank" 
     rel="noopener noreferrer"
-    className="fixed bottom-6 right-6 md:bottom-8 md:right-8 z-40 transition-all duration-300 hover:scale-115 active:scale-95 drop-shadow-lg cursor-pointer"
+    className="fixed bottom-6 right-6 md:bottom-8 md:right-8 z-40 transition-all duration-300 hover:scale-115 active:scale-95 drop-shadow-lg cursor-pointer print:hidden"
 >
     <img 
         src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg" 

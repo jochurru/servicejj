@@ -19,9 +19,6 @@ const Seguimiento = () => {
 
         const fetchSeguimiento = async () => {
             let ticketFinal = idCorto.toUpperCase().trim();
-            if (!ticketFinal.startsWith('SJ-')) {
-                ticketFinal = `SJ-${ticketFinal}`;
-            }
 
             try {
                 setLoading(true);
@@ -157,7 +154,7 @@ const Seguimiento = () => {
                                         <div className={`w-5 h-5 rounded-full border-4 border-white ring-2 ${
                                             pedido.estado === 'cancelado'
                                             ? 'ring-zinc-200 bg-zinc-200'
-                                            : (pedido.estado === 'ingresado' || pedido.estado === 'en reparación' || pedido.estado === 'listo' || pedido.estado === 'entregado')
+                                            : (pedido.estado === 'ingresado' || pedido.estado === 'presupuesto aceptado' || pedido.estado === 'en reparación' || pedido.estado === 'listo' || pedido.estado === 'entregado')
                                             ? 'ring-blue-600 bg-blue-600' 
                                             : 'ring-zinc-200 bg-zinc-200'
                                         }`}></div>
