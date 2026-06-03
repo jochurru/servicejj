@@ -119,7 +119,7 @@ const AdminImprimirTicket = () => {
     };
 
     return (
-        <div className="min-h-screen print:min-h-0 print:h-auto bg-zinc-100 py-10 print:bg-white print:py-0">
+        <div className="min-h-screen print:min-h-0 print:h-auto bg-zinc-100 py-4 sm:py-10 print:bg-white print:py-0 px-2 sm:px-0">
             {/* ESTILO CSS DE IMPRESIÓN ESTRICTO - ELIMINA RUIDO DE NAVEGADORES */}
             <style dangerouslySetInnerHTML={{__html: `
                 @media print {
@@ -179,24 +179,24 @@ const AdminImprimirTicket = () => {
             `}} />
 
             {/* BARRA DE ACCIONES (OCULTA AL IMPRIMIR) */}
-            <div className="max-w-4xl mx-auto mb-6 px-6 flex flex-wrap gap-3 justify-between items-center print:hidden">
+            <div className="max-w-4xl mx-auto mb-6 px-4 sm:px-6 flex flex-col sm:flex-row gap-4 justify-between items-center print:hidden">
                 <button
                     onClick={() => navigate(-1)}
                     className="flex items-center gap-2 text-zinc-500 hover:text-black font-bold uppercase text-[10px] tracking-wider transition-colors"
                 >
                     <ArrowLeft size={16} /> Volver atrás
                 </button>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2 w-full sm:w-auto justify-center sm:justify-end">
                     <button
                         onClick={() => window.open(`/admin/imprimir-etiqueta/${pedido.idShort || pedido.idCorto}`, '_blank')}
-                        className="flex items-center gap-2 border-2 border-black hover:bg-black hover:text-white text-black px-5 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-wider transition-all"
+                        className="flex items-center gap-2 border-2 border-black hover:bg-black hover:text-white text-black px-5 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-wider transition-all cursor-pointer"
                         title="Imprimir etiqueta autoadhesiva para el equipo"
                     >
                         <Ticket size={14} /> Etiqueta Térmica
                     </button>
                     <button
                         onClick={handlePrint}
-                        className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-wider shadow-lg transition-transform hover:scale-105 active:scale-95"
+                        className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-full font-bold uppercase text-[10px] tracking-wider shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
                     >
                         <Printer size={14} /> Imprimir A4
                     </button>
@@ -204,7 +204,7 @@ const AdminImprimirTicket = () => {
             </div>
 
             {/* HOJA DE COMPROBANTE - OPTIMIZADA A4 ESTRICTA PARA EVITAR 2 HOJAS */}
-            <div className="max-w-4xl mx-auto bg-white p-8 md:p-12 shadow-xl border border-zinc-200 rounded-[30px] font-sans text-black relative flex flex-col justify-between print-compact print:shadow-none print:border-none print:p-2 print:rounded-none print:max-w-full print:max-h-[285mm] print:overflow-hidden">
+            <div className="max-w-4xl mx-auto bg-white p-4 sm:p-8 md:p-12 shadow-xl border border-zinc-200 rounded-[20px] sm:rounded-[30px] font-sans text-black relative flex flex-col justify-between print-compact print:shadow-none print:border-none print:p-2 print:rounded-none print:max-w-full print:max-h-[285mm] print:overflow-hidden">
                 
                 {/* TALÓN 1: PARA EL CLIENTE */}
                 <div className="border-b-4 border-dashed border-zinc-300 pb-8 mb-8 relative print:pb-2 print:mb-2">
@@ -213,9 +213,9 @@ const AdminImprimirTicket = () => {
                         ✂️ Cortar aquí (Talón del Taller abajo)
                     </div>
  
-                    <div className="flex justify-between items-start gap-6 mb-6 print:mb-2">
-                        <div className="flex items-center gap-4">
-                            <img src={Logo} alt="Service JJ Logo" className="w-16 h-auto" />
+                    <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start print:flex-row gap-6 mb-6 print:mb-2 text-center sm:text-left">
+                        <div className="flex flex-col sm:flex-row items-center sm:items-start print:flex-row print:items-center gap-4">
+                            <img src={Logo} alt="Service JJ Logo" className="w-16 h-auto mx-auto sm:mx-0 print:mx-0" />
                             <div>
                                 <h1 className="font-newtown italic uppercase text-3xl leading-none">Service JJ</h1>
                                 <p className="text-[9px] font-bold uppercase tracking-widest text-zinc-400 mt-1">Servicio Técnico Especializado</p>
@@ -225,8 +225,8 @@ const AdminImprimirTicket = () => {
                                 </div>
                             </div>
                         </div>
-                        <div className="flex items-start gap-4">
-                            <div className="text-right">
+                        <div className="flex flex-col sm:flex-row items-center sm:items-start print:flex-row print:items-start gap-4 w-full sm:w-auto justify-center sm:justify-end print:w-auto">
+                            <div className="text-center sm:text-right print:text-right">
                                 <span className="bg-black text-white px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider italic">
                                     Original Cliente
                                 </span>
@@ -244,7 +244,7 @@ const AdminImprimirTicket = () => {
                         </div>
                     </div>
  
-                    <div className="grid grid-cols-2 gap-4 mb-4 print:mb-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-4 mb-4 print:mb-2">
                         {/* Datos Cliente */}
                         <div className="bg-zinc-50 p-4 rounded-xl border border-zinc-150/70 print:bg-white print:border-zinc-200 print:p-3">
                             <h3 className="text-[9px] font-black uppercase tracking-wider text-blue-600 mb-2 border-b pb-1 print:text-black">
@@ -280,7 +280,7 @@ const AdminImprimirTicket = () => {
  
                     {/* Falla & Día Asignado */}
                     <div className="bg-zinc-50 p-4 rounded-xl border border-zinc-150/70 mb-4 print:bg-white print:border-zinc-200 print:p-2 print:mb-2">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[11px] leading-tight">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-4 text-[11px] leading-tight">
                             <div>
                                 <h4 className="text-[9px] font-black uppercase tracking-wider text-blue-600 mb-1 border-b pb-0.5 print:text-black">
                                     🔧 Falla Declarada / Reparación y Costo
@@ -315,7 +315,7 @@ const AdminImprimirTicket = () => {
 
                 {/* TALÓN 2: PARA EL EQUIPO (MÁS COMPACTO Y CON QR PARA EL TÉCNICO) */}
                 <div className="flex flex-col gap-6 bg-zinc-50 p-6 rounded-2xl border border-zinc-200 print:bg-white print:border-zinc-300 print:p-4 print:rounded-xl">
-                    <div className="flex flex-col md:flex-row justify-between items-stretch gap-6">
+                    <div className="flex flex-col sm:flex-row justify-between items-stretch print:flex-row gap-6">
                         <div className="flex-1 text-left flex flex-col justify-between">
                             <div>
                                 <div className="flex justify-between items-center mb-2">
@@ -334,7 +334,7 @@ const AdminImprimirTicket = () => {
                                 <p className="text-[10px] text-zinc-500 font-bold uppercase leading-none">Modelo: {pedido.modelo || 'No provisto'} | Serie: {pedido.nroSerie || 'SIN NÚMERO'}</p>
                             </div>
                             
-                            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs pt-3 mt-2 border-t border-zinc-200">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-4 gap-y-2 text-xs pt-3 mt-2 border-t border-zinc-200">
                                 <div>
                                     <p className="text-[8px] uppercase text-zinc-400 font-bold leading-none">Cliente</p>
                                     <p className="font-semibold text-zinc-700 text-[10px] leading-tight mt-0.5">{pedido.nombre}</p>
@@ -359,9 +359,9 @@ const AdminImprimirTicket = () => {
                                 <p className="italic text-[10px] text-zinc-700 font-medium mt-0.5">"{pedido.falla}"</p>
                             </div>
                         </div>
-
+ 
                         {/* QR GRANDE Y TICKET ENORME PARA ESCANEAR */}
-                        <div className="shrink-0 flex flex-col items-center justify-center p-3 bg-white border border-zinc-200 rounded-xl shadow-sm print:border-zinc-300 print:p-2 min-w-[130px]">
+                        <div className="shrink-0 flex flex-col items-center justify-center p-3 bg-white border border-zinc-200 rounded-xl shadow-sm print:border-zinc-300 print:p-2 min-w-[130px] w-full sm:w-auto">
                             <PedidoQR pedido={pedido} size="sm" showTicket={false} />
                             <span className="text-[8px] uppercase font-bold tracking-[0.2em] text-zinc-400 mt-2">CÓDIGO DE SEGUIMIENTO</span>
                             <span className="font-newtown text-xl italic uppercase text-black mt-0.5 leading-none">
@@ -369,9 +369,9 @@ const AdminImprimirTicket = () => {
                             </span>
                         </div>
                     </div>
-
+ 
                     {/* ZONA DE FIRMAS EN EL TALÓN DEL TALLER */}
-                    <div className="grid grid-cols-2 gap-12 mt-2 pt-3 border-t border-dashed border-zinc-350 text-center text-xs print:mt-1.5 print:pt-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-6 sm:gap-12 mt-2 pt-3 border-t border-dashed border-zinc-350 text-center text-xs print:mt-1.5 print:pt-2">
                         <div className="flex flex-col justify-end h-10">
                             <div className="border-b border-zinc-400 w-44 mx-auto"></div>
                             <p className="mt-1 text-[9px] uppercase font-bold text-zinc-400">Firma del Cliente</p>
